@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#0c1115">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Apex Ride • Mountain motorcycling</title>
+  <link rel="icon" href="/mark.svg">
+</head>
+<body>
+<canvas id="game" aria-label="3D motorcycle road"></canvas>
+<div id="labels"></div>
+<div id="shade"></div>
+<div id="loading"><div class="brand"><img src="/mark.svg" alt="">APEX<span>RIDE</span></div><div class="loader"></div><p>Preparing the mountain pass…</p></div>
+<header id="top" hidden>
+  <div class="brand"><img src="/mark.svg" alt="">APEX<span>RIDE</span></div>
+  <div id="tools">
+    <button id="voice" hidden aria-label="Voice chat" title="Voice chat (V)"><i data-icon="muted"></i></button>
+    <button id="sound" aria-label="Turn game sound off" title="Game audio (M)"><i data-icon="sound"></i></button>
+    <button id="fullscreen" title="Fullscreen (F)" aria-label="Fullscreen"><i data-icon="expand"></i></button>
+    <button id="help" title="Controls and settings" aria-label="Controls and settings"><i data-icon="settings"></i></button>
+    <button id="pause" hidden aria-label="Pause" title="Pause (Esc)"><i data-icon="pause"></i></button>
+  </div>
+</header>
+<main id="menu" hidden>
+  <div class="region"><i data-icon="pin"></i><span id="region"></span></div>
+  <h1 id="title"></h1>
+  <div class="trackmeta"><span id="roadName"></span><b></b><span id="roadLength"></span></div>
+  <div id="choose">
+    <button id="prev" aria-label="Previous road"><i data-icon="left"></i></button>
+    <button id="routesBtn"><i data-icon="map"></i>Change route</button>
+    <button id="next" aria-label="Next road"><i data-icon="right"></i></button>
+  </div>
+  <div id="modes" aria-label="Ride mode">
+    <button id="race" class="selected"><i data-icon="flag"></i>Race</button>
+    <button id="ride"><i data-icon="mountain"></i>Free ride</button>
+    <button id="cup"><i data-icon="trophy"></i>Cup</button>
+  </div>
+  <p id="modeInfo"></p>
+  <button class="primary" id="play"><span>Start race</span><i data-icon="arrow"></i></button>
+  <button id="friends" class="secondary"><i data-icon="users"></i>Ride with friends</button>
+  <div id="cupInfo" hidden>Solo championship · 4 roads · 6 riders</div>
+</main>
+<div id="paint" hidden><span>Bike color</span><div id="swatches"></div></div>
+<footer id="footer" hidden><button id="credit"></button><span class="turn">Choose a route with <kbd>←</kbd> <kbd>→</kbd></span></footer>
+<div id="hud" hidden>
+  <div id="stats"><small id="status"></small><div id="raceTime"></div><div id="dist"></div><div id="round"></div></div>
+  <div id="roadAlert" hidden></div>
+  <div id="progress"><div></div></div>
+  <div id="leaderboard"></div>
+  <div id="mapHud"><canvas id="map" width="414" height="414"></canvas><div id="location"></div></div>
+  <div id="tach"><span id="gear"></span><strong id="speed">0</strong><small>KM/H</small><span id="draft"></span></div>
+  <div id="tip"><kbd>W</kbd> Gas <kbd>S</kbd> Brake <kbd>A</kbd><kbd>D</kbd> Steer <kbd>C</kbd> Camera</div>
+  <div id="touch">
+    <div><button data-control="KeyA" aria-label="Left"><i data-icon="left"></i></button><button data-control="KeyD" aria-label="Right"><i data-icon="right"></i></button></div>
+    <div><button data-control="KeyS">Brake</button><button data-control="KeyW">Gas</button></div>
+  </div>
+  <div id="viewControls">
+    <button id="record" title="Record up to 30 seconds (R)" aria-label="Record clip" aria-pressed="false"><span></span></button>
+    <button id="camera" aria-label="Change camera" title="Camera (C)"><i data-icon="camera"></i></button>
+    <button id="photo" aria-label="Save scenic photo" title="Save photo (P)"><i data-icon="aperture"></i></button>
+    <button id="reverse" title="Turn around (U)" aria-label="Turn around"><i data-icon="uturn"></i></button>
+  </div>
+</div>
+<div id="countdown" hidden></div>
+<dialog id="panel"><div class="dialogbody">
+  <button class="close" aria-label="Close"><i data-icon="close"></i></button>
+  <section id="routePage" hidden>
+    <div class="kicker">Road book</div><h2>Choose a route</h2>
+    <div id="tracks"></div>
+    <div id="destinationPicker">
+      <h3>Explore a destination</h3>
+      <p>Enter a town or landmark. We’ll find a nearby road for your ride.</p>
+      <form id="destinationForm"><input id="destination" placeholder="e.g. Solang Valley, India" required maxlength="120" aria-label="Town or landmark"><button class="primary">Find ride</button></form>
+      <div id="suggestions"><span>Try</span><button type="button" data-place="Solang Valley, India">Solang Valley</button><button type="button" data-place="Kufri, India">Kufri</button><button type="button" data-place="Lake Como, Italy">Lake Como</button></div>
+    </div>
+    <details id="custom"><summary>More route options</summary>
+      <p>Choose two towns for a custom road, or import a GPX track.</p>
+      <form id="place"><input id="from" placeholder="Start town" required maxlength="120" aria-label="Start"><input id="to" placeholder="End town" required maxlength="120" aria-label="Destination"><button class="primary">Find road</button></form>
+      <label class="secondary" for="gpx">Import GPX</label><input id="gpx" type="file" accept=".gpx" hidden>
+    </details>
+      <p id="routeError" role="status"></p>
+    <p class="fine">Road shapes are smoothed. The scenery and most elevations are simulated. Local GPX points are shared with your room if you host.</p>
+    <div id="attribution"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors · ODbL</a> · <a href="https://project-osrm.org/" target="_blank" rel="noreferrer">OSRM</a> · <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">Fix the map</a></div>
+  </section>
+  <section id="socialPage" hidden>
+    <div class="kicker">Multiplayer · 2–6 riders</div><h2>Ride with friends</h2>
+    <label for="name">Rider name</label><input id="name" placeholder="Your name" maxlength="18" autocomplete="nickname">
+    <p id="hostSetup"></p>
+    <button class="primary" id="host">Create room</button>
+    <div class="separator">or join a room</div>
+    <form id="joinForm"><input id="code" maxlength="5" required placeholder="Room code" aria-label="Room code" autocomplete="off"><button class="secondary">Join</button></form>
+    <p class="fine">Your mic starts off. Everyone who turns voice on can talk together. Voice uses direct WebRTC connections and needs HTTPS or localhost.</p>
+  </section>
+  <section id="lobbyPage" hidden>
+    <div class="kicker" id="lobbyTitle"></div><h2>Room <span id="roomID"></span></h2>
+    <button id="share" class="secondary"><i data-icon="link"></i>Copy invite</button>
+    <div id="roster"></div><p id="roomHint"></p>
+    <div id="roomActions"><button id="lobbyVoice" class="secondary"></button><button id="start" class="primary">Start</button></div>
+    <button class="exit text">Leave room</button>
+  </section>
+  <section id="settingsPage" hidden>
+    <div class="kicker">Apex Ride</div><h2 id="settingsTitle">Settings</h2>
+    <div class="keylist desktopKeys">
+      <div>Throttle / brake <span>W / S or ↑ / ↓</span></div>
+      <div>Steer <span>A / D or ← / →</span></div>
+        <div>Look back <span>Space</span></div>
+      <div>Camera / hide HUD <span>C / H</span></div>
+      <div>Record / save clip <span>R · up to 30s</span></div>
+        <div>Save scenic photo <span>P</span></div>
+        <div>Turn around in free ride <span>U</span></div>
+      <div>Game sound / room voice <span>M / V</span></div>
+      <div>Menu <span>Esc</span></div>
+    </div>
+      <p class="mobileHelp">Steer with your left thumb. Hold Gas or Brake with your right. Tap the road to show the toolbar. Drag to look around.</p>
+      <p class="desktopKeys">Move the mouse to show the toolbar. Drag to look around.</p>
+    <label class="setting" for="autoGas">Auto throttle <input id="autoGas" type="checkbox"></label>
+    <label class="setting mobileHelp" for="tilt">Tilt steering <input id="tilt" type="checkbox"></label>
+    <button id="calibrate" class="secondary mobileHelp" hidden>Calibrate tilt</button>
+    <label class="setting">Graphics<select id="quality"><option value="high">High</option><option value="low">Performance</option></select></label>
+    <button id="settingsVoice" class="secondary"></button>
+    <button id="resume" class="primary">Back</button>
+    <button id="restart" class="secondary">Restart</button>
+    <button class="exit text">Leave ride</button>
+    <p class="fine"><a href="/credits.txt" target="_blank">Assets and credits</a></p>
+  </section>
+  <section id="resultPage" hidden>
+    <div class="kicker" id="resultLabel">Finish line</div><h2 id="resultTitle"></h2><p id="resultTime"></p>
+    <p id="personalBest" hidden></p>
+    <div id="results"></div><button class="primary" id="again">Race again</button>
+    <button class="exit text">Back to menu</button>
+  </section>
+</div></dialog>
+<div id="toast" hidden role="status"></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>
