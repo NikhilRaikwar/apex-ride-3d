@@ -28,7 +28,7 @@ async function staticFile(req, res, path) {
   if (!file.startsWith(dist + sep) || /[\\:\0]/.test(name)) return res.writeHead(404).end();
   const info = await stat(file).catch(() => null);
   if (!info?.isFile()) return res.writeHead(404).end('File not found');
-  if (name === 'index.html' && process.env.CLOUDFLARE_WEB_ANALYTICS_TOKEN) {
+  if (name === 'index.html') {
     const html = withWebAnalytics(await readFile(file, 'utf8'), process.env.CLOUDFLARE_WEB_ANALYTICS_TOKEN);
     res.writeHead(200, {
       'Content-Type': mime['.html'],
