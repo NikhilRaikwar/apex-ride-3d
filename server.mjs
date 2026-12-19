@@ -1,11 +1,12 @@
 import { randomBytes, randomInt, randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { createServer as httpServer } from 'node:http';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocket, WebSocketServer } from 'ws';
 import { RaceSession } from './src/race-session.js';
+import { withWebAnalytics } from './web-analytics.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const dist = resolve(root, 'dist');
@@ -27,6 +28,15 @@ async function staticFile(req, res, path) {
   if (!file.startsWith(dist + sep) || /[\\:\0]/.test(name)) return res.writeHead(404).end();
   const info = await stat(file).catch(() => null);
   if (!info?.isFile()) return res.writeHead(404).end('File not found');
+  if (name === 'index.html' && process.env.CLOUDFLARE_WEB_ANALYTICS_TOKEN) {
+    const html = withWebAnalytics(await readFile(file, 'utf8'), process.env.CLOUDFLARE_WEB_ANALYTICS_TOKEN);
+    res.writeHead(200, {
+      'Content-Type': mime['.html'],
+      'Content-Length': Buffer.byteLength(html),
+      'Cache-Control': 'no-cache',
+    });
+    return res.end(req.method === 'HEAD' ? undefined : html);
+  }
   res.writeHead(200, {
     'Content-Type': mime[extname(file).toLowerCase()] || 'application/octet-stream',
     'Content-Length': info.size,
