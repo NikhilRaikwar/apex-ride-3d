@@ -29,13 +29,11 @@ use; configure your own providers before opening search to a large audience.
 
 ### Cloudflare Web Analytics
 
-In Cloudflare **Web Analytics**, select **Add a site** and enter
-`apex-ride-3d.onrender.com`. Choose manual JS installation and copy the site token
-from **Manage site**. In Render, add the environment variable
-`CLOUDFLARE_WEB_ANALYTICS_TOKEN` with that token and save the changes. The
-production server adds the beacon automatically when the token is configured.
-No domain transfer or Cloudflare proxy is required. Visit the game after Render
-restarts, then check the Web Analytics dashboard for incoming data.
+The production server includes the public Cloudflare Web Analytics site token
+for `apex-ride-3d.onrender.com`. To use a different site, set
+`CLOUDFLARE_WEB_ANALYTICS_TOKEN` in Render to its site token. No domain transfer
+or Cloudflare proxy is required. Visit the game after Render restarts, then check
+the Web Analytics dashboard for incoming data.
 
 The beacon measures page visits and performance. It does not count races or
 multiplayer rooms as separate gameplay events.
