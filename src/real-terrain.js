@@ -109,6 +109,7 @@ export function createRealTerrain(scene,road,mat){
     shader.uniforms.rockTex={value:mat.maps.rock_face_03_diff_1k}
     shader.uniforms.grassTex={value:mat.maps.aerial_grass_rock_diff_1k}
     shader.uniforms.terrainQuality=terrainQuality
+    shader.uniforms.snowCover=mat.snow
     shader.vertexShader='varying vec3 terrainPos; varying vec3 terrainN;\n'+shader.vertexShader
     shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nterrainPos=position; terrainN=normal;')
@@ -116,6 +117,7 @@ export function createRealTerrain(scene,road,mat){
       uniform sampler2D rockTex;
       uniform sampler2D grassTex;
       uniform float terrainQuality;
+      uniform float snowCover;
       varying vec3 terrainPos;
       varying vec3 terrainN;
       float terrainHash(vec2 p){
@@ -160,6 +162,7 @@ export function createRealTerrain(scene,road,mat){
       diffuseColor.rgb=mix(meadow,stone,exposed)*(.84+.22*detail);
       float snow=smoothstep(760.,940.,terrainPos.y+patches*130.-steep*230.);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78,.86,.91),snow);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.76,.83,.88)*(.86+.14*detail),snowCover*.92);
     `)
   }
   for(let j=0;j<dem.height-1;j+=32)for(let i=0;i<dem.width-1;i+=32){

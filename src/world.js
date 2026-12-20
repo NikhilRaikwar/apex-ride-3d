@@ -221,7 +221,7 @@ export class World {
     cam.updateProjectionMatrix()
     cam.updateMatrixWorld()
     this.weather.update(cam,origin,f.clone().multiplyScalar(dir),
-      road.route.id==='manali'?elevation(0,0)+origin.y:1800+origin.y,this.fogBase,this.renderer)
+      road.route.id==='manali'?elevation(0,0)+origin.y:1800+origin.y,this.fogBase,this.renderer,this.weatherPreset)
     this.peaks.userData.update?.(cam.position)
     const active=new Set()
     const tags=[]
@@ -244,8 +244,17 @@ export class World {
       a.root.up.copy(right.cross(fw).normalize())
       a.root.lookAt(a.root.position.clone().addScaledVector(fw,-face))
       a.bike.rotation.z=-q.lean
+      const tumble=q.fall?Math.min(1,(2.8-q.fall)*5,q.fall*.95):0
+      a.bike.rotation.z+=tumble*(q.fallSide||1)*1.35
+      if(tumble)a.root.position.addScaledVector(right,tumble*(q.fallSide||1)*.55)
       a.bike.rotation.y=-clamp((q.side||0)*face*.023,-.17,.17)
-      a.bike.userData.update(Math.abs(q.speed),-q.lean,local&&brake,dt)
+      const kick=q.kickCooldown>.85?Math.sin((1.2-q.kickCooldown)/.35*Math.PI):0
+      a.bike.userData.update(Math.abs(q.speed),-q.lean,local&&brake,dt,kick,q.kickSide||1)
+      const body=a.bike.getObjectByName('body'),angle=a.bike.rotation.z
+      const side=(q.fallSide||1)*tumble*.85,drop=-tumble*.48
+      body.position.x=Math.cos(angle)*side+Math.sin(angle)*drop
+      body.position.y+=-Math.sin(angle)*side+Math.cos(angle)*drop
+      body.rotation.z=tumble*(q.fallSide||1)*.45+(q.kickCooldown>.85?-.16:0)
       if(!local&&!hide){
         const marker=a.root.position.clone()
         marker.y+=2.09
