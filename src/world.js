@@ -9,9 +9,26 @@ import { createTraffic } from './traffic.js'
 import { Road } from './road.js'
 import { prepareManali,elevation,terrainQuality } from './real-terrain.js'
 import { createWeather } from './weather.js'
+import {crashPose} from './crash.js'
 const V=T.Vector3, yUp=new V(0,1,0)
 const {damp,clamp}=T.MathUtils
 const floor=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2)
+
+// Find ground clearance in the bike's road-aligned coordinate system.
+function lowestPoint(node,parent,skip){
+  if(node===skip||!node.visible)return Infinity
+  node.updateMatrix()
+  const matrix=new T.Matrix4().multiplyMatrices(parent,node.matrix)
+  let low=Infinity
+  if(node.isMesh){
+    const geometry=node.geometry
+    if(!geometry.boundingBox)geometry.computeBoundingBox()
+    const {min,max}=geometry.boundingBox,e=matrix.elements
+    low=e[13]+e[1]*(e[1]>=0?min.x:max.x)+e[5]*(e[5]>=0?min.y:max.y)+e[9]*(e[9]>=0?min.z:max.z)
+  }
+  for(const child of node.children)low=Math.min(low,lowestPoint(child,matrix,skip))
+  return low
+}
 
 function openSky(){
   const rng=random(721)
@@ -156,7 +173,7 @@ export class World {
     this.sun.target.position.copy(origin).addScaledVector(f,10*dir)
     this.sun.position.copy(this.sun.target.position).addScaledVector(this.sunDir,80)
     const speed=Math.abs(p.speed)
-    const mode=menu?-1:lookBack?3:this.cameraId
+    const mode=menu?-1:p.fall>0?5:lookBack?3:this.cameraId
     const vertical=cam.aspect<.95
     const focus=origin.clone()
     let fov=55
@@ -181,6 +198,12 @@ export class World {
         focus.copy(road.at(s+dir*18));focus.y+=2
       }
       fov=58
+    }else if(mode===5){
+      const side=p.fallSide||1
+      pos.addScaledVector(f,-dir*5.5).addScaledVector(r,side*2.6)
+      pos.y+=2.55
+      focus.addScaledVector(f,-dir*.45);focus.y+=.68
+      fov=60
     }else if(mode===1){
       pos.addScaledVector(f,.045*dir).addScaledVector(up,1.348).addScaledVector(r,dir*Math.sin(p.lean)*1.1)
       focus.copy(road.at(s+dir*13,p.d))
@@ -221,7 +244,7 @@ export class World {
     cam.updateProjectionMatrix()
     cam.updateMatrixWorld()
     this.weather.update(cam,origin,f.clone().multiplyScalar(dir),
-      road.route.id==='manali'?elevation(0,0)+origin.y:1800+origin.y,this.fogBase,this.renderer,this.weatherPreset)
+      road.route.id==='manali'?elevation(0,0)+origin.y:1800+origin.y,this.fogBase,this.renderer,this.weatherPreset,road)
     this.peaks.userData.update?.(cam.position)
     const active=new Set()
     const tags=[]
@@ -243,18 +266,25 @@ export class World {
       a.root.position.copy(loc).addScaledVector(right,q.d)
       a.root.up.copy(right.cross(fw).normalize())
       a.root.lookAt(a.root.position.clone().addScaledVector(fw,-face))
-      a.bike.rotation.z=-q.lean
-      const tumble=q.fall?Math.min(1,(2.8-q.fall)*5,q.fall*.95):0
-      a.bike.rotation.z+=tumble*(q.fallSide||1)*1.35
-      if(tumble)a.root.position.addScaledVector(right,tumble*(q.fallSide||1)*.55)
-      a.bike.rotation.y=-clamp((q.side||0)*face*.023,-.17,.17)
+      const pose=q.fall>0?crashPose(q.fall,q.crashSpeed||12,(q.fallSide||1)*face):null
+      a.bike.position.set(0,0,0)
+      a.bike.rotation.set(pose?.bikePitch||0,-clamp((q.side||0)*face*.023,-.17,.17),
+        pose?pose.bikeRoll:-q.lean,'YXZ')
       const kick=q.kickCooldown>.85?Math.sin((1.2-q.kickCooldown)/.35*Math.PI):0
+      const body=a.bike.getObjectByName('body')
+      body.position.set(0,.91,.324);body.rotation.set(0,0,0)
       a.bike.userData.update(Math.abs(q.speed),-q.lean,local&&brake,dt,kick,q.kickSide||1)
-      const body=a.bike.getObjectByName('body'),angle=a.bike.rotation.z
-      const side=(q.fallSide||1)*tumble*.85,drop=-tumble*.48
-      body.position.x=Math.cos(angle)*side+Math.sin(angle)*drop
-      body.position.y+=-Math.sin(angle)*side+Math.cos(angle)*drop
-      body.rotation.z=tumble*(q.fallSide||1)*.45+(q.kickCooldown>.85?-.16:0)
+      if(pose){
+        const ground=lowestPoint(a.bike,new T.Matrix4(),body)
+        if(ground<.015)a.bike.position.y+=.015-ground
+        const inverse=a.bike.quaternion.clone().invert()
+        body.position.set(pose.riderX,pose.riderY,pose.riderZ).sub(a.bike.position).applyQuaternion(inverse)
+        const orientation=new T.Quaternion().setFromEuler(new T.Euler(pose.riderPitch,0,pose.riderRoll,'YXZ'))
+        body.quaternion.copy(inverse).multiply(orientation)
+        a.bike.updateMatrix()
+        const riderGround=lowestPoint(body,a.bike.matrix)
+        if(riderGround<.015)body.position.add(new T.Vector3(0,.015-riderGround,0).applyQuaternion(inverse))
+      }else if(q.kickCooldown>.85)body.rotation.z=-.16
       if(!local&&!hide){
         const marker=a.root.position.clone()
         marker.y+=2.09

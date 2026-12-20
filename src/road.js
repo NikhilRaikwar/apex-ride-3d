@@ -1,5 +1,5 @@
 import { Vector3, CatmullRomCurve3, MathUtils } from 'three'
-import {advanceFall} from './crash.js'
+import {advanceFall,fall} from './crash.js'
 const { clamp, lerp, damp } = MathUtils
 const up = new Vector3(0,1,0)
 export const LIMIT = 4.84
@@ -86,7 +86,7 @@ function separate(p,others,oldS,oldD,dt) {
 // drafting and a speed penalty on the gravel. Integrate at a fixed step.
 export function advance(p,road,controls,dt,others=[],cruise=false){
   if (p.done) return
-  if(advanceFall(p,dt))return
+  if(advanceFall(p,dt,road.length))return
   p.hit=Math.max(0,p.hit-dt)
   p.bump=damp(p.bump,0,8,dt)
   const heading=p.dir
@@ -122,6 +122,7 @@ export function advance(p,road,controls,dt,others=[],cruise=false){
   if(Math.abs(p.d)>LIMIT){
     const sign=Math.sign(p.d)
     p.d=sign*LIMIT
+    if(p.v>5&&Math.abs(p.side)>1.25){fall(p,-sign,p.v,p.dir);return}
     if(p.hit<=0 && p.v>7){p.v*=.76;p.bump=1;p.hit=.68}
     p.side=-sign*3
   }
@@ -141,7 +142,7 @@ export function advance(p,road,controls,dt,others=[],cruise=false){
 
 export function pilot(bot,i,road,dt){
   if(bot.done) return
-  if(advanceFall(bot,dt))return
+  if(advanceFall(bot,dt,road.length))return
   bot.hit=Math.max(0,bot.hit-dt)
   bot.bump=damp(bot.bump,0,8,dt)
   const curve=Math.abs(road.bend(bot.s+24))

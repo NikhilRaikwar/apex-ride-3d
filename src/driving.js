@@ -10,14 +10,8 @@ export function followTraffic(rider, cars, controls, dt, assist={}) {
     const lateral=Math.abs(car.d-rider.d)
     const lane=car.width*.5+.57
     const ahead=car.speed*rider.dir
-    // A collision requires overlapping footprints. Assistance is optional.
-    if (Math.abs(car.s-rider.s)<clearance && lateral<lane && rider.hit<=0) {
-      rider.v*=.62
-      rider.speed=rider.v*rider.dir
-      rider.bump=1; rider.hit=.7
-      rider.side=(Math.sign(rider.d-car.d)||Math.sign(controls.steer)||1)*3
-      rider.trafficHint='Impact'
-    }
+    // Impact is resolved by the shared crash simulation.
+    if(Math.abs(car.s-rider.s)<clearance&&lateral<lane)continue
     if (ahead>0) {
       if(!assist.brake)continue
       if (gap<0 || lateral>=lane) continue

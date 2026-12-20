@@ -2,7 +2,7 @@ import { Road,newRider,advance,turnAround } from './road.js'
 import { prepareManali } from './real-terrain.js'
 import { followTraffic } from './driving.js'
 import { trafficAt } from './traffic-state.js'
-import {resolveFalls,kickNearby} from './crash.js'
+import {resolveFalls,resolveBikeContacts,kickNearby} from './crash.js'
 
 // The room clock advances every rider on the same 90 Hz simulation.
 export class RaceSession {
@@ -51,12 +51,13 @@ export class RaceSession {
         if(r.done)r.time=tick*1000/90
       }
       resolveFalls(all,all.flatMap(r=>trafficAt(this.road,r.s,tick/90,12)))
+      resolveBikeContacts(all,this.road.length)
     }
   }
   state(id) {
     const r=this.players.get(id)?.rider
     if(!r)return null
-    const {s,d,speed,lean,dir,v,skidding,gravel,done,time,bump,fall,fallSide,kickCooldown,kickSide}=r
-    return {s,d,speed,lean,dir,v,skidding,gravel,done,time,bump,fall:fall||0,fallSide:fallSide||1,kickCooldown:kickCooldown||0,kickSide:kickSide||1}
+    const {s,d,speed,lean,dir,v,skidding,gravel,done,time,bump,fall,fallSide,crashSpeed,kickCooldown,kickSide}=r
+    return {s,d,speed,lean,dir,v,skidding,gravel,done,time,bump,fall:fall||0,fallSide:fallSide||1,crashSpeed:crashSpeed||0,kickCooldown:kickCooldown||0,kickSide:kickSide||1}
   }
 }

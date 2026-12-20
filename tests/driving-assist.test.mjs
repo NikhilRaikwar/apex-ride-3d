@@ -4,6 +4,7 @@ import {followTraffic} from '../src/driving.js'
 import {newRider} from '../src/road.js'
 import {RiderSnapshots} from '../src/snapshots.js'
 import {trafficAt} from '../src/traffic-state.js'
+import {resolveFalls} from '../src/crash.js'
 
 test('manual traffic does not steer or brake before impact',()=>{
   const p={...newRider(),s:30,d:0,v:35,speed:35}
@@ -12,7 +13,8 @@ test('manual traffic does not steer or brake before impact',()=>{
   assert.equal(p.v,35);assert.equal(p.d,0)
   car.s=31
   followTraffic(p,[car],{steer:0},1/90)
-  assert.equal(p.v,35*.62);assert.ok(p.hit>0)
+  resolveFalls([p],[car])
+  assert.ok(p.fall>0);assert.ok(p.v<35)
 })
 test('traffic assists are independent and manual steering takes priority',()=>{
   const p={...newRider(),s:30,d:0,v:35,speed:35}

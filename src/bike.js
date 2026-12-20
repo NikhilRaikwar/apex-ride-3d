@@ -238,7 +238,7 @@ function chassis(w) {
   rod('alloy', silver, can(.509, .74), can(.526, .766), .074, .056, 14)
   rod('satin', 0x08090b, can(.526, .766), can(.528, .769), .047, .047, 14)
 
-  part('body')
+  part('tank')
   // A rounded tank pinches in for the rider's knees.
   fairing('paint', accent, [[-.511, .806, .025, .018], [-.46, .83, .117, .09], [-.343, .858, .197, .137],
     [-.223, .86, .219, .156], [-.118, .849, .202, .145], [.016, .827, .172, .103],
@@ -443,8 +443,8 @@ function rider(w) {
     sleeve(ivory, [[.266, 1.157, .007, .085, .091], [.278, 1.131, .009, .082, .085]])
     oval('satin', armor, p(.322, 1.024, -.024), [.069, .07, .076])
     oval('satin', ink, p(.355, 1.026, -.012), [.045, .063, .053], null, 10, 6)
-    // Grip and lower sleeve follow the bars, including in helmet camera mode.
-    part('steer')
+    // Hands and sleeves stay with the rider when they leave the seat.
+    part('rider')
     sleeve(leather, [[.326, 1.008, -.017, .043], [.332, .997, -.074, .063, .065],
       [.337, .999, -.132, .07, .073], [.335, 1.009, -.195, .064],
       [.331, 1.025, -.31, .046], [.325, 1.035, -.399, .043]])
@@ -619,6 +619,7 @@ export function createBike(color = '#ff5533') {
     return node
   }
   mount('chassis', [0, 0, 0])
+  mount('tank', [0, 0, 0])
   const rear = mount('rearWheel', REAR)
   const steer = mount('steer', STEER)
   const front = mount('frontWheel', FRONT, steer, STEER)

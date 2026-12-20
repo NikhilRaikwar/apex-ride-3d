@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {riderPositions,nearbyKickTarget,proximityLabel} from '../src/proximity.js'
-import {resolveFalls,kickNearby} from '../src/crash.js'
+import {resolveFalls,resolveBikeContacts,kickNearby} from '../src/crash.js'
 import {newRider} from '../src/road.js'
 import {RaceSession} from '../src/race-session.js'
 
@@ -23,10 +23,10 @@ test('kick reach matches the mobile prompt and a parked rider can fall',()=>{
   assert.equal(nearbyKickTarget(a,[b]),null)
 })
 
-test('a moving rider hitting a stationary rider causes both to fall',()=>{
+test('a moving rider touching a stationary rider does not cause a fall',()=>{
   const a={...newRider(),s:20,d:0,v:12,speed:12}
   const b={...newRider(),s:21,d:0,v:0,speed:0}
-  resolveFalls([a,b]);assert.ok(a.fall>0&&b.fall>0)
+  resolveFalls([a,b]);resolveBikeContacts([a,b]);assert.ok(!a.fall&&!b.fall)
 })
 
 test('each multiplayer rider accelerates independently from their own controls',()=>{

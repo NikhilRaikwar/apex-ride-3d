@@ -36,6 +36,7 @@ const routeList=[...routes]
 let world,route=routes[0],mode='ride',color=paints[0],sound=true,playing=false,hidden=false
 let riders=[],me,epoch=0,soloPause=0,lastBeep=-1,lastUI=0,lastFrame=0
 let tournament=null,schedule=[],cupSelected=false
+let finishShown=false
 let sim={ticks:0}
 let kickQueued=false
 $('touch').addEventListener('pointerdown',e=>{
@@ -175,6 +176,7 @@ function gameUI(){
   wakeTools()
 }
 function home(){
+  finishShown=false
   clip.stop()
   closePage(true)
   playing=hidden=false
@@ -191,6 +193,7 @@ function leave(){
 }
 for(const button of document.querySelectorAll('.exit'))button.onclick=leave
 function start(room){
+  finishShown=false
   clip.stop()
   closePage(true);clearControls()
   playing=true;hidden=false;lastBeep=-1;lastUI=0
@@ -216,6 +219,8 @@ function start(room){
 }
 act('play',()=>start())
 function finishBoard(){
+  if(finishShown)return
+  finishShown=true
   clip.stop()
   text('resultLabel','Race finished')
   show('personalBest',false)
@@ -497,7 +502,7 @@ function tick(time){
         const target=me.target
         const pose=me.snapshots?.sample(performance.now())||target
         for(const key of ['s','d','speed','lean'])me[key]=pose[key]
-        for(const key of ['v','dir','skidding','gravel','time','bump','fall','fallSide','kickCooldown','kickSide'])
+        for(const key of ['v','dir','skidding','gravel','time','bump','fall','fallSide','crashSpeed','kickCooldown','kickSide'])
           me[key]=pose[key]??0
         if(target.done&&!me.done){me.done=true;audio.finish()}
       }
@@ -519,6 +524,7 @@ function tick(time){
       if(!pose)continue
       for(const key of ['s','d','speed','lean'])q[key]=pose[key]
       q.fall=pose.fall||0;q.fallSide=pose.fallSide||1
+      q.crashSpeed=pose.crashSpeed||0
       q.kickCooldown=pose.kickCooldown||0
       q.kickSide=pose.kickSide||1
       q.dir=pose.dir??(pose.speed<0?-1:1)

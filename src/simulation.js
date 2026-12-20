@@ -1,7 +1,7 @@
 import { advance, pilot } from './road.js'
 import { followTraffic } from './driving.js'
 import { trafficAt } from './traffic-state.js'
-import {resolveFalls,kickNearby} from './crash.js'
+import {resolveFalls,resolveBikeContacts,kickNearby} from './crash.js'
 
 const HZ = 90
 const DT = 1 / HZ
@@ -72,7 +72,11 @@ export function stepRide(sim, elapsedMs, me, road, controls, others = [], cruise
       if(multiplayer){
         const copies=bikes.map(b=>({...b}))
         resolveFalls([me,...copies],carsNow)
-      }else resolveFalls([me,...bikes],carsNow)
+        resolveBikeContacts([me,...copies],road.length)
+      }else{
+        resolveFalls([me,...bikes],carsNow)
+        resolveBikeContacts([me,...bikes],road.length)
+      }
       if(cruise&&!me.fall&&(assist.steer||assist.brake))followTraffic(me,carsNow,controls,DT,assist)
     }else if (cruise) {
       // The scene supplies traffic sampled at the end of this render frame.
