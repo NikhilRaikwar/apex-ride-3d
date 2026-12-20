@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {random} from './materials.js'
 import {validWeather} from './weather-presets.js'
+import {tunnelShelter} from './tunnel.js'
 export function createWeather(scene,sun,mat){
   const clouds=new T.Mesh(new T.SphereGeometry(6000,32,16),new T.ShaderMaterial({
     side:T.BackSide,transparent:true,depthWrite:false,
@@ -72,7 +73,9 @@ export function createWeather(scene,sun,mat){
     }
   }
   const smooth=(a,b,x)=>T.MathUtils.smoothstep(x,a,b)
-  function update(camera,origin,forward,altitude,fogBase,renderer,preset='auto'){
+  let shelterRoad,sheltered=()=>false
+  function update(camera,origin,forward,altitude,fogBase,renderer,preset='auto',road){
+    if(road!==shelterRoad){shelterRoad=road;sheltered=road?tunnelShelter(road):()=>false}
     // Wall-clock weather is shared across clients in the same scene.
     const phase=(Date.now()%720000)/720000
     const band=(a,b,c,d)=>smooth(a,b,phase)*(1-smooth(c,d,phase))
@@ -109,8 +112,12 @@ export function createWeather(scene,sun,mat){
         const [x,y,z,r]=drops[i],wrap=(a,n)=>((a%n)+n)%n
         const xx=camera.position.x+x,zz=camera.position.z+z
         const yy=camera.position.y-8+wrap(y-t*(12+r*8),26)
-        positions.set([xx,yy,zz,xx+.06,yy-.43-r*.3,zz],i*6)
-        snowPos.set([xx+Math.sin(t*.8+r*20)*.9,camera.position.y-8+wrap(y-t*(1+r*1.7),26),zz],i*3)
+        const sy=camera.position.y-8+wrap(y-t*(1+r*1.7),26)
+        const sx=xx+Math.sin(t*.8+r*20)*.9
+        if(sheltered(xx,yy-.35,zz))positions.fill(0,i*6,i*6+6)
+        else positions.set([xx,yy,zz,xx+.06,yy-.43-r*.3,zz],i*6)
+        if(sheltered(sx,sy,zz))snowPos.set([0,-100000,0],i*3)
+        else snowPos.set([sx,sy,zz],i*3)
       }
       geo.attributes.position.needsUpdate=true;snowGeo.attributes.position.needsUpdate=true
     }

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { random } from './materials.js'
 import { waterfallSpray } from './spray.js'
+import {tunnelSpan} from './tunnel.js'
 const V=T.Vector3
 export function createLandmarks(scene,road,mat,ground,river){
   const root=new T.Group(),owned=[]
@@ -74,15 +75,15 @@ export function createLandmarks(scene,road,mat,ground,river){
   mistGeo.dispose()
 
   // A short road tunnel with a rock shell and an open, arched interior.
-  const start=Math.min(820,road.length*.32),length=66
+  const tunnel=tunnelSpan(road),start=tunnel.start,length=tunnel.end-start
   function arch(s,t,outer=false){
     const {p,r}=road.frame(s),a=t*Math.PI
-    const d=Math.cos(a)*(outer?27:6.25)
+    const d=Math.cos(a)*(outer?27:tunnel.width)
     p.addScaledVector(r,d)
     if(outer){
       const g=ground(p.x,p.z)
       p.y=Math.max(g-.8,p.y+Math.sin(a)*19-1)
-    }else p.y+=Math.sin(a)*7.3-.18
+    }else p.y+=Math.sin(a)*tunnel.height-.18
     return p
   }
   grid(32,24,(u,v)=>[arch(start+u*length,v),u*length/7,v*3,.54],mat.cliffs)
