@@ -7,10 +7,12 @@ import { TiltSteering } from './tilt.js'
 import { routes,findRoute,findDestination,importGPX } from './routes.js'
 import { Network } from './network.js'
 import { RiderSnapshots } from './snapshots.js'
+import {validWeather} from './weather-presets.js'
 import { ClipRecorder } from './recorder.js'
 import { installToolbar,bindTouch } from './controls.js'
 import { Cup } from './cup.js'
 import { roadNotice } from './driving.js'
+import {nearbyKickTarget} from './proximity.js'
 import { $,icon,el,dot,km,region,clock,toast,outline,miniMap } from './ui.js'
 
 const panel=$('panel')
@@ -22,6 +24,7 @@ const keys=new Set(),pointers=new Map()
 const show=(id,on=true)=>$(id).hidden=!on
 const text=(id,str)=>{if($(id).textContent!==str)$(id).textContent=str}
 const act=(id,fn)=>$(id).onclick=fn
+$('weather').onchange=()=>{if(world)world.weatherPreset=validWeather($('weather').value)}
 const tilt=new TiltSteering(toast)
 $('tilt').onchange=async e=>{
   e.target.checked=await tilt.enable(e.target.checked)
@@ -34,12 +37,16 @@ let world,route=routes[0],mode='ride',color=paints[0],sound=true,playing=false,h
 let riders=[],me,epoch=0,soloPause=0,lastBeep=-1,lastUI=0,lastFrame=0
 let tournament=null,schedule=[],cupSelected=false
 let sim={ticks:0}
+let kickQueued=false
+$('touch').addEventListener('pointerdown',e=>{
+  if(e.target.closest('[data-control="KeyK"]'))kickQueued=true
+})
 const wakeTools=installToolbar(()=>playing)
 const releaseTouch=bindTouch(pointers)
 if(!document.fullscreenEnabled)$('fullscreen').hidden=true
 let dragging=null,activeSheet=null,loadingRoute=false
 const profile=()=>({color,name:$('name').value.trim()||'Rider'})
-function clearControls(){keys.clear();releaseTouch();dragging=null;if(world)world.yaw=0}
+function clearControls(){keys.clear();kickQueued=false;releaseTouch();dragging=null;if(world)world.yaw=0}
 function openPage(id,sticky=false){
   clearControls()
   activeSheet=id
@@ -263,6 +270,7 @@ act('again',()=>{
 })
 function settings(){
   if(panel.open)return
+  $('weather').disabled=!!net.me
   clip.stop()
   if(playing&&!net.me)soloPause=Date.now()
   text('settingsTitle',playing?(net.me?'Ride controls':'Paused'):'Controls')
@@ -288,13 +296,13 @@ act('fullscreen',async()=>{
 })
 act('camera',()=>world.cameraId=({0:1,1:2,2:4,4:0})[world.cameraId]??0)
 act('photo',()=>{world.capture=true})
-act('reverse',()=>{if(mode==='ride'&&Date.now()>=epoch)turnAround(me)})
+act('reverse',()=>{if(mode==='ride'&&Date.now()>=epoch){if(net.me)net.reverse();else turnAround(me)}})
 function social(){
   text('hostSetup',route.name+' · '+(mode==='race'?'Race':'Free ride')+' · '+km(world.road.length))
   openPage('socialPage')
 }
 act('friends',social)
-act('host',()=>net.create(profile(),{mode,route}))
+act('host',()=>net.create(profile(),{mode,route,weather:validWeather($('weather').value)}))
 $('joinForm').onsubmit=e=>{e.preventDefault();net.join($('code').value,profile())}
 act('start',()=>net.start())
 act('share',async()=>{
@@ -354,7 +362,6 @@ function syncOthers(){
 }
 function receiveRider(q,state){
   q.target=state
-  if(q===me)return
   q.snapshots??=new RiderSnapshots()
   q.snapshots.push(state,performance.now())
 }
@@ -376,6 +383,10 @@ function onEvent(e){
   }
   if(e.type!=='room')return
   const room=e.room
+  if(room.settings?.weather){
+    world.weatherPreset=validWeather(room.settings.weather)
+    $('weather').value=world.weatherPreset
+  }
   if(room.phase==='lobby'){
     if(playing||activeSheet!=='lobbyPage'){
       setMode(room.settings.mode)
@@ -399,13 +410,14 @@ function pressed(...codes){
 }
 function controls(){
   const brake=pressed('KeyS','ArrowDown')
-  return {gas:!brake&&(pressed('KeyW','ArrowUp')||($('autoGas').checked&&!panel.open)),brake,
+  return {gas:!brake&&(pressed('KeyW','ArrowUp')||($('autoGas').checked&&!panel.open)),brake,kick:kickQueued||pressed('KeyK'),snow:world?.weatherPreset==='snow',
     steer:(Number(pressed('KeyD','ArrowRight'))-Number(pressed('KeyA','ArrowLeft')))||(tilt.enabled?tilt.value:0)}
 }
 window.addEventListener('keydown',e=>{
   if(panel.open||!world?.road||e.metaKey||e.ctrlKey||e.altKey)return
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault()
   keys.add(e.code)
+  if(e.code==='KeyK'&&!e.repeat)kickQueued=true
   if(e.repeat)return
   if(e.code==='KeyF')$('fullscreen').click()
   if(e.code==='KeyM')$('sound').click()
@@ -437,13 +449,13 @@ $('game').onpointermove=e=>{if(dragging!=null)world.yaw=(dragging-e.clientX)*.00
 $('game').onlostpointercapture=()=>dragging=null
 
 function hud(elapsed,time){
-  const sorted=[...riders].sort((a,b)=>b.s-a.s)
+  const sorted=[...riders].sort((a,b)=>(b.target?.s??b.s)-(a.target?.s??a.s))
   text('status',mode==='race'?'Position '+(sorted.indexOf(me)+1)+' / '+riders.length:'Free ride')
   text('raceTime',clock(elapsed))
   text('dist',km(mode==='ride'&&me.dir<0?me.s:world.road.length-me.s)+(mode==='ride'?' to route end':' left'))
   text('speed',Math.round(me.v*3.6)+'')
   text('gear',me.v<.2?'N':String(gear(me.v)))
-  text('draft',mode==='ride'?(me.gravel?'OFF ROAD':''): '')
+  text('draft',me.fall?'REMOUNTING':mode==='ride'?(me.gravel?'OFF ROAD':''): '')
   const hint=mode==='ride'?'':roadNotice(me,world.road)
   show('roadAlert',!!hint)
   if(hint)text('roadAlert',hint)
@@ -477,21 +489,24 @@ function tick(time){
       if(sound)audio.beep(!count)
       lastBeep=count
     }
-    if(rolling&&net.me&&mode==='race'){
-      net.input(c)
+    if(rolling&&net.me){
+      if(net.input({...c,steerAssist:mode==='ride'&&$('steerAssist').checked,
+        brakeAssist:mode==='ride'&&$('brakeAssist').checked}))kickQueued=false
       // Race positions come from the room simulation.
       if(me.target){
         const target=me.target
-        const blend=1-Math.exp(-dt*22)
-        for(const key of ['s','d','speed','lean'])me[key]+=(target[key]-me[key])*blend
-        for(const key of ['v','dir','skidding','gravel','time','bump'])
-          me[key]=target[key]
+        const pose=me.snapshots?.sample(performance.now())||target
+        for(const key of ['s','d','speed','lean'])me[key]=pose[key]
+        for(const key of ['v','dir','skidding','gravel','time','bump','fall','fallSide','kickCooldown','kickSide'])
+          me[key]=pose[key]??0
         if(target.done&&!me.done){me.done=true;audio.finish()}
       }
     }else if(rolling){
       const others=riders.slice(1)
+      const previousTick=sim.ticks
       stepRide(sim,elapsed,me,world.road,c,others,mode==='ride',!!net.me,cars,undefined,
         {steer:$('steerAssist').checked,brake:$('brakeAssist').checked},true)
+      if(sim.ticks!==previousTick)kickQueued=false
       if(net.me)net.sendState(me)
       if(me.done){
         audio.finish()
@@ -503,8 +518,15 @@ function tick(time){
       const pose=q.snapshots?.sample(performance.now())
       if(!pose)continue
       for(const key of ['s','d','speed','lean'])q[key]=pose[key]
+      q.fall=pose.fall||0;q.fallSide=pose.fallSide||1
+      q.kickCooldown=pose.kickCooldown||0
+      q.kickSide=pose.kickSide||1
       q.dir=pose.dir??(pose.speed<0?-1:1)
     }
+    const kickButton=$('mobileKick')
+    const near=rolling&&!!nearbyKickTarget(me,riders.slice(1))
+    kickButton.hidden=!near
+    kickButton.disabled=!!me.kickCooldown
     if(!hidden)hud(elapsed,time)
   }
   if(dragging==null)world.yaw*=Math.exp(-7*dt)

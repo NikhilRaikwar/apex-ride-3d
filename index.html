@@ -67,12 +67,12 @@
   <div id="roadAlert" hidden></div>
   <div id="progress"><div></div></div>
   <div id="leaderboard"></div>
-  <div id="mapHud"><canvas id="map" width="414" height="414"></canvas><div id="location"></div></div>
+  <div id="mapHud"><div id="riderProximity" hidden></div><canvas id="map" width="414" height="414"></canvas><div id="location"></div></div>
   <div id="tach"><span id="gear"></span><strong id="speed">0</strong><small>KM/H</small><span id="draft"></span></div>
   <div id="tip"><kbd>W</kbd> Gas <kbd>S</kbd> Brake <kbd>A</kbd><kbd>D</kbd> Steer <kbd>C</kbd> Camera</div>
   <div id="touch">
     <div><button data-control="KeyA" aria-label="Left"><i data-icon="left"></i></button><button data-control="KeyD" aria-label="Right"><i data-icon="right"></i></button></div>
-    <div><button data-control="KeyS">Brake</button><button data-control="KeyW">Gas</button></div>
+      <div><button id="mobileKick" data-control="KeyK" hidden>Kick</button><button data-control="KeyS">Brake</button><button data-control="KeyW">Gas</button></div>
   </div>
   <div id="viewControls">
     <button id="record" title="Record up to 30 seconds (R)" aria-label="Record clip" aria-pressed="false"><span></span></button>
@@ -123,6 +123,7 @@
     <div class="keylist desktopKeys">
       <div>Throttle / brake <span>W / S or ↑ / ↓</span></div>
       <div>Steer <span>A / D or ← / →</span></div>
+      <div>Kick nearby rider <span>K</span></div>
         <div>Look back <span>Space</span></div>
       <div>Camera / hide HUD <span>C / H</span></div>
       <div>Record / save clip <span>R · up to 30s</span></div>
@@ -140,6 +141,7 @@
     <label class="setting mobileHelp" for="tilt">Tilt steering <input id="tilt" type="checkbox"></label>
     <button id="calibrate" class="secondary mobileHelp" hidden>Calibrate tilt</button>
     <label class="setting">Graphics<select id="quality"><option value="high">High</option><option value="low">Performance</option></select></label>
+    <label class="setting">Weather<select id="weather"><option value="auto">Auto cycle</option><option value="morning">Golden morning</option><option value="night">Night</option><option value="storm">Heavy rain</option><option value="fog">Cloudy fog</option><option value="snow">Snow and snowy roads</option></select></label>
     <button id="settingsVoice" class="secondary" aria-label="Experimental room voice"></button>
     <button id="resume" class="primary">Back</button>
     <button id="restart" class="secondary">Restart</button>

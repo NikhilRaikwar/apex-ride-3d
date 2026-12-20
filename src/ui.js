@@ -1,3 +1,5 @@
+import {riderPositions,proximityLabel} from './proximity.js'
+
 const paths={
   trophy:'M6 3h12v6a6 6 0 0 1-12 0ZM6 5H2v2a5 5 0 0 0 5 5M18 5h4v2a5 5 0 0 1-5 5M12 15v5M7 21h10',
   pin:'M19 10c0 6-7 12-7 12S5 16 5 10a7 7 0 1 1 14 0Z M14.4 10a2.4 2.4 0 1 1-4.8 0 2.4 2.4 0 1 1 4.8 0',
@@ -67,12 +69,28 @@ export function miniMap(road,bikes){
   for(let s=Math.max(0,me.s-360);s<Math.min(road.length,me.s+360);s+=5)c.lineTo(...project(road.at(s)))
   c.strokeStyle='#748089';c.lineWidth=24;c.stroke()
   c.strokeStyle='#f9fbfe';c.lineWidth=12;c.stroke()
-  for(const q of bikes.slice(1)){
-      const [x,y]=project(road.at(q.s,q.d))
-    c.fillStyle=q.color;c.lineWidth=4;c.strokeStyle='#182027'
-    c.beginPath();c.arc(x,y,9,0,7);c.fill();c.stroke()
+  const positions=riderPositions(me,bikes.slice(1))
+  for(const {rider:q,gap} of positions){
+    let [x,y]=project(road.at(q.s,q.d))
+    let angle
+    // Keep distant riders on the rim even when the route bends out of view.
+    if(Math.hypot(x,y+66)>175||Math.abs(gap)>115){
+      x=Math.max(-85,Math.min(85,(q.d-me.d)*8))
+      y=-66-(gap>=0?1:-1)*Math.sqrt(175**2-x*x)
+      angle=gap>=0?0:Math.PI
+    }else{
+      const ahead=project(road.at(q.s+(q.dir||1)*2,q.d))
+      angle=Math.atan2(ahead[0]-x,-(ahead[1]-y))
+    }
+    c.save();c.translate(x,y);c.rotate(angle)
+    c.fillStyle=q.color;c.lineWidth=3;c.strokeStyle='#182027'
+    c.beginPath();c.moveTo(0,-12);c.lineTo(-8,8);c.lineTo(0,4);c.lineTo(8,8);c.closePath()
+    c.fill();c.stroke();c.restore()
   }
   c.beginPath();c.moveTo(0,-29);c.lineTo(-18,19);c.lineTo(0,12);c.lineTo(18,19);c.closePath()
   c.fillStyle='#d6ff39';c.fill();c.strokeStyle='#0c161a';c.lineWidth=4;c.stroke()
   c.restore()
+  const label=$('riderProximity'),message=proximityLabel(positions)
+  label.hidden=!message
+  if(label.textContent!==message)label.textContent=message
 }

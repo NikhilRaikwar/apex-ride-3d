@@ -147,6 +147,8 @@ summary{padding:18px 0 6px;color:var(--acid);font-weight:750}
 #progress{top:calc(var(--pad) + 15px);left:34%;width:32%;height:5px;background:#ffffff66}
 #progress>div{height:100%;background:var(--acid);box-shadow:0 1px 5px #23421a4a}
 #mapHud{bottom:var(--pad);text-align:center;font-size:13px}
+#riderProximity{font-size:11px;font-weight:800;color:#e6ff82;background:#102019bd;border-radius:12px;padding:3px 8px;margin-bottom:4px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mobileKick:disabled{opacity:.5}
 #map{width:166px;height:166px;display:block;margin:auto auto 4px}
 #tach{right:var(--gutter);bottom:calc(var(--pad) + 22px);display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;justify-content:flex-end;width:218px}
 #gear{border:2px solid var(--acid);border-radius:4px;color:var(--acid);font:italic 800 21px var(--head);padding:0 8px}
