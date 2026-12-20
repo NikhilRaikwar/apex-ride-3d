@@ -55,7 +55,7 @@ export class RaceSession {
   state(id) {
     const r=this.players.get(id)?.rider
     if(!r)return null
-    const {s,d,speed,lean,dir,v,skidding,gravel,done,time,bump}=r
-    return {s,d,speed,lean,dir,v,skidding,gravel,done,time,bump}
+    const {s,d,speed,lean,yaw,dir,v,skidding,gravel,done,time,bump}=r
+    return {s,d,speed,lean,yaw,dir,v,skidding,gravel,done,time,bump}
   }
 }

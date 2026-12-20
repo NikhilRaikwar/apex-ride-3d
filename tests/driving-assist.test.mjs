@@ -28,9 +28,10 @@ test('traffic assists are independent and manual steering takes priority',()=>{
   assert.notEqual(p.d,0)
 })
 test('remote poses interpolate and cap extrapolation',()=>{
-  const b=new RiderSnapshots(),state={s:10,d:0,speed:20,lean:0,dir:1}
-  b.push(state,100);b.push({...state,s:12,d:2},200)
+  const b=new RiderSnapshots(),state={s:10,d:0,speed:20,lean:0,yaw:.2,dir:1}
+  b.push(state,100);b.push({...state,s:12,d:2,yaw:.6},200)
   assert.equal(b.sample(240).s,11)
+  assert.equal(b.sample(240).yaw,.4)
   assert.equal(b.sample(1000).s,14)
   b.push({...state,s:13,done:true},1100)
   assert.equal(b.sample(1500).s,13)

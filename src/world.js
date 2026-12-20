@@ -185,6 +185,9 @@ export class World {
     const {p:center,f,r}=road.frame(s)
     const up=r.clone().cross(f).normalize()
     const origin=center.addScaledVector(r,p.d)
+    const yaw=p.yaw||0
+    const rideF=f.clone().multiplyScalar(Math.cos(yaw)).addScaledVector(r,Math.sin(yaw)).normalize()
+    const rideR=r.clone().multiplyScalar(Math.cos(yaw)).addScaledVector(f,-Math.sin(yaw)).normalize()
     this.sun.target.position.copy(origin).addScaledVector(f,10*dir)
     this.sun.position.copy(this.sun.target.position).addScaledVector(this.sunDir,80)
     const speed=Math.abs(p.speed)
@@ -214,8 +217,8 @@ export class World {
       }
       fov=58
     }else if(mode===1){
-      pos.addScaledVector(f,.045*dir).addScaledVector(up,1.348).addScaledVector(r,dir*Math.sin(p.lean)*1.1)
-      focus.copy(road.at(s+dir*13,p.d))
+      pos.addScaledVector(rideF,.045*dir).addScaledVector(up,1.348).addScaledVector(rideR,dir*Math.sin(p.lean)*1.1)
+      focus.copy(origin).addScaledVector(rideF,dir*13)
       focus.y+=.03
       fov=77+speed*.13
     }else{
@@ -225,10 +228,10 @@ export class World {
       this.extraDistance=damp(this.extraDistance||0,nearby&&mode!==3?(vertical?4.6:2.8):0,4,dt)
       const dist=baseDist+this.extraDistance
       const theta=this.yaw
-      pos.addScaledVector(f,-back*dist*dir*Math.cos(theta)).addScaledVector(r,dist*Math.sin(theta))
+      pos.addScaledVector(rideF,-back*dist*dir*Math.cos(theta)).addScaledVector(rideR,dist*Math.sin(theta))
       pos.y+=mode===2?3.66:2.0+.18*(speed/50)
       if(brake && speed>3)pos.y+=.06
-      const ahead=road.at(s+dir*back*(mode===2?9:5.4),p.d)
+      const ahead=origin.clone().addScaledVector(rideF,dir*back*(mode===2?9:5.4))
       focus.lerp(ahead,Math.max(0,Math.cos(theta)))
       focus.y+=mode===2?.6:1.01
       fov=(vertical?(nearby?75:67):56)+speed*.145
@@ -252,7 +255,7 @@ export class World {
     }
     cam.updateProjectionMatrix()
     cam.updateMatrixWorld()
-    this.weather.update(cam,origin,f.clone().multiplyScalar(dir),
+    this.weather.update(cam,origin,rideF.clone().multiplyScalar(dir),
       road.route.id==='manali'?elevation(0,0)+origin.y:1800+origin.y,this.fogBase,this.renderer,this.weatherPreset,road)
     this.peaks.userData.update?.(cam.position)
     const active=new Set()
@@ -275,7 +278,7 @@ export class World {
       a.root.position.copy(loc).addScaledVector(right,q.d)
       a.root.up.copy(right.cross(fw).normalize())
       a.root.lookAt(a.root.position.clone().addScaledVector(fw,-face))
-      a.bike.rotation.set(0,-clamp((q.side||0)*face*.023,-.17,.17),-q.lean,'YXZ')
+      a.bike.rotation.set(0,-clamp((q.yaw||0)*face,-.85,.85),-q.lean,'YXZ')
       a.bike.userData.update(Math.abs(q.speed),-q.lean,local&&brake,dt)
       if(!local&&!hide){
         const marker=a.root.position.clone()

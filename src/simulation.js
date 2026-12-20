@@ -56,9 +56,9 @@ export function stepRide(sim, elapsedMs, me, road, controls, others = [], cruise
       }
     }
 
-    const previousS = me.s, speed = me.v
+    const previousS = me.s
     advance(me, road, controls, DT, liveTraffic?[]:bikes, cruise)
-    if (me.done) me.time = crossingTime(sim.ticks, road.length - previousS, speed)
+    if (me.done) me.time = crossingTime(sim.ticks, road.length - previousS, (me.s-previousS)/DT)
     else if (!multiplayer && !cruise) onStep?.(previousS, me, false)
     if(liveTraffic){
       const carsNow=trafficAt(road,me.s,ms/1000,12)

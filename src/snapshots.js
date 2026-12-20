@@ -20,7 +20,7 @@ export class RiderSnapshots {
       if(time>b.at)continue
       const t=(time-a.at)/(b.at-a.at)
       const out={...b}
-      for(const k of ['s','d','speed','lean'])out[k]=a[k]+(b[k]-a[k])*t
+      for(const k of ['s','d','speed','lean','yaw'])if(Number.isFinite(a[k])&&Number.isFinite(b[k]))out[k]=a[k]+(b[k]-a[k])*t
       return out
     }
     const last=frames.at(-1)

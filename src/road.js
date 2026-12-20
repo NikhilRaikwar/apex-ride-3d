@@ -45,10 +45,10 @@ export class Road {
 
 export function newRider(index=0){
   return {...grid(index), v:0, side:0, dir:1,
-    bump:0, hit:0, draft:false, done:false, gravel:false, skidding:false}
+    yaw:0, bump:0, hit:0, draft:false, done:false, gravel:false, skidding:false}
 }
 export function turnAround(state) {
-  state.dir=-state.dir; state.v=state.speed=state.side=state.lean=0
+  state.dir=-state.dir; state.v=state.speed=state.side=state.lean=state.yaw=0
   state.draft=state.skidding=false
 }
 
@@ -81,8 +81,8 @@ function separate(p,others,oldS,oldD,dt) {
   }
 }
 
-// Arcade handling with steering assist, centrifugal drift, braking,
-// drafting and a speed penalty on the gravel. Integrate at a fixed step.
+// Steering changes the bike's world heading. The road tangent only changes
+// relative yaw as the road turns, so throttle alone cannot steer around bends.
 export function advance(p,road,controls,dt,others=[],cruise=false){
   if (p.done) return
   p.hit=Math.max(0,p.hit-dt)
@@ -98,7 +98,10 @@ export function advance(p,road,controls,dt,others=[],cruise=false){
   p.draft=drafting
   const steer=clamp(controls.steer||0,-1,1)
   const throttle=controls.gas&&!controls.brake
-  const turnForce=clamp(corner*p.v*p.v,-95,95)
+  const yaw=p.yaw||0
+  const steerRate=steer*Math.min(.9,p.v*.024)
+  p.yaw=clamp(yaw+(steerRate-corner*p.v*Math.cos(yaw))*dt,-1.25,1.25)
+  const turnForce=clamp(steerRate*p.v,-95,95)
   const rough=clamp((Math.abs(p.d)-4.14)/.56,0,1)
   p.gravel=rough>.25
   const grip=(cruise?38:21)*(1-.4*rough)*(controls.brake ? .85 : 1)*(controls.snow?.56:1)
@@ -110,22 +113,20 @@ export function advance(p,road,controls,dt,others=[],cruise=false){
   const grade=9.81*road.grade(p.s)*heading
   const accel=drive-drag-grade-gravelDrag-Math.min(14,slip*.51)-(controls.brake?13:0)
   if(throttle || p.v>0)p.v=clamp(p.v+accel*dt,0,68)
-  const carry=clamp(p.v*.18,0,1)
-  const drift=clamp(turnForce*(cruise ? .055 : .21),-5.9,5.9)
-  const desiredSide=steer*clamp(3.7+p.v*.075,0,8)-drift
-  p.side=damp(p.side,desiredSide*heading*carry,9-rough*2,dt)
+  p.side=heading*p.v*Math.sin(p.yaw)
   const oldS=p.s,oldD=p.d
-  p.s+=heading*p.v*dt
+  p.s+=heading*p.v*Math.cos(p.yaw)*dt
   p.d+=p.side*dt
   if(Math.abs(p.d)>LIMIT){
     const sign=Math.sign(p.d)
     p.d=sign*LIMIT
     if(p.hit<=0 && p.v>7){p.v*=.76;p.bump=1;p.hit=.68}
     p.side=-sign*3
+    p.yaw=clamp(p.yaw-sign*.35,-1.25,1.25)
   }
   if(!cruise && others.length)separate(p,others,oldS,oldD,dt)
-  p.lean=damp(p.lean,clamp(Math.atan(turnForce*.043)+steer*.31*carry,-.93,.93),7,dt)
-  p.speed=heading*p.v
+  p.lean=damp(p.lean,clamp(Math.atan(turnForce*.043),-.93,.93),7,dt)
+  p.speed=heading*p.v*Math.cos(p.yaw)
   if(p.s>=road.length || p.s<=0) {
     p.s=clamp(p.s,0,road.length)
     if(cruise){

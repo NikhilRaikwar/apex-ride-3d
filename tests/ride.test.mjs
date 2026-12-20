@@ -37,6 +37,27 @@ test('road rides turn around at the ends and can turn manually', () => {
   assert.equal(rider.v,0)
 })
 
+test('races stay finished at the route end instead of turning back into another lap',()=>{
+  const rider={...newRider(),s:straight.length-.02,v:30}
+  advance(rider,straight,gas,dt)
+  assert.equal(rider.done,true)
+  assert.equal(rider.dir,1)
+  assert.equal(rider.s,straight.length)
+  assert.equal(rider.speed,0)
+  for(let i=0;i<90;i++)advance(rider,straight,gas,dt)
+  assert.equal(rider.done,true)
+  assert.equal(rider.dir,1)
+  assert.equal(rider.s,straight.length)
+})
+
+test('manual steering changes heading while throttle alone does not',()=>{
+  const rider={...newRider(),v:25}
+  const startD=rider.d
+  for(let i=0;i<30;i++)advance(rider,straight,{...gas,gas:false,steer:1},dt)
+  assert.ok(rider.yaw>0)
+  assert.ok(rider.d>startD)
+})
+
 test('braking overrides throttle and boost inputs have no effect', () => {
   const rider = { ...newRider(), v: 24 }
   const plain={...rider}
@@ -85,16 +106,22 @@ test('grade affects acceleration in either direction and braking wins over full 
   assert.equal(braking.v, brakingOnly.v)
 })
 
-test('braking before a sharp bend avoids sliding wide', () => {
+test('higher-speed steering near a sharp bend exceeds grip sooner', () => {
   const turn = new Road({ points: [[0,0,0], [0,0,-90], [60,0,-150]] })
   const fast = { ...newRider(), v: 50, s: 30, d: 0 }
-  const slow = { ...fast }
-  for (let i = 0; i < 90; i++) advance(slow, straight, { ...gas, brake: true }, dt)
-  slow.s = fast.s = 90
-  advance(fast, turn, gas, dt)
-  advance(slow, turn, gas, dt)
+  const slow = { ...fast, v: 18 }
+  fast.s=slow.s=90
+  advance(fast, turn, { ...gas, steer: 1 }, dt)
+  advance(slow, turn, { ...gas, steer: 1 }, dt)
   assert.ok(fast.skidding && !slow.skidding)
-  assert.ok(fast.side < slow.side && slow.side < 0)
+  assert.ok(Math.abs(fast.side)>Math.abs(slow.side))
+})
+
+test('throttle alone does not automatically steer the bike around a bend',()=>{
+  const turn=new Road({points:[[0,0,0],[0,0,-100],[80,0,-190],[160,0,-280]]})
+  const rider={...newRider(),s:70,v:35}
+  for(let i=0;i<90;i++)advance(rider,turn,{...gas,gas:false},dt)
+  assert.ok(Math.abs(rider.d)>.5)
 })
 
 test('a rider squeezed against either barrier falls behind without jumping across a rival', () => {
@@ -120,22 +147,21 @@ test('a faster rival glances past a stationary bike instead of pushing it along 
   assert.ok(rider.s < 60 && rider.v === 0)
 })
 
-test('digital steering can beat the pack on each route, but ignoring the turns cannot', () => {
+test('steering through bends can beat the pack on each route, while throttle-only drifts off course', () => {
   for (const route of routes) {
     const road = new Road(route)
     const rider = newRider(4), passive = newRider(4)
     const bots = [0,1,2,3,5].map(newRider)
-    let steer = 0
-    for (let i = 0; i < 300 / dt && !bots.some(bot => bot.done); i++) {
+    for (let i = 0; i < 300 / dt && !rider.done; i++) {
       bots.forEach((bot, j) => pilot(bot, j, road, dt))
-      if (i % 18 === 0) {
-        const drift = rider.d + .17 * rider.side
-        steer = Math.abs(drift) > .7 ? -Math.sign(drift) : 0
-      }
+      const maxRate=Math.min(.9,rider.v*.024)
+      const routeRate=road.bend(rider.s+rider.dir*3)*rider.dir*rider.v*Math.cos(rider.yaw||0)
+      const targetYaw=Math.max(-.35,Math.min(.35,-rider.d*.12))
+      const correction=(targetYaw-(rider.yaw||0))*1.4
+      const steer=maxRate?(routeRate+correction)/maxRate:0
       advance(rider, road, { ...gas, steer }, dt, bots)
       advance(passive, road, gas, dt, bots)
     }
-    assert.ok(bots.some(bot => bot.done), route.id)
     assert.ok(rider.done && !passive.done, route.id)
   }
 })

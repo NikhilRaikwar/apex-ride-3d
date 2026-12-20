@@ -217,6 +217,7 @@ act('play',()=>start())
 function finishBoard(){
   if(finishShown)return
   finishShown=true
+  clearControls()
   clip.stop()
   text('resultLabel','Race finished')
   show('personalBest',false)
@@ -478,7 +479,7 @@ function tick(time){
   lastFrame=time
   const c=controls()
   const elapsed=(soloPause||Date.now())-epoch
-  const rolling=playing&&!soloPause&&elapsed>=0&&!me.done
+  const rolling=playing&&!soloPause&&elapsed>=0&&!me.done&&!finishShown
   const cars=world.roadTraffic(me.s,playing?Math.max(0,elapsed/1000):null)
   if(playing){
     const count=Math.max(0,Math.ceil(-elapsed/1000))
@@ -496,7 +497,7 @@ function tick(time){
       if(me.target){
         const target=me.target
         const pose=me.snapshots?.sample(performance.now())||target
-        for(const key of ['s','d','speed','lean'])me[key]=pose[key]
+        for(const key of ['s','d','speed','lean','yaw'])if(Number.isFinite(pose[key]))me[key]=pose[key]
         for(const key of ['v','dir','skidding','gravel','time','bump'])
           me[key]=pose[key]??0
         if(target.done&&!me.done){me.done=true;audio.finish()}
@@ -515,7 +516,7 @@ function tick(time){
     if(net.me)for(const q of riders.slice(1)){
       const pose=q.snapshots?.sample(performance.now())
       if(!pose)continue
-      for(const key of ['s','d','speed','lean'])q[key]=pose[key]
+      for(const key of ['s','d','speed','lean','yaw'])if(Number.isFinite(pose[key]))q[key]=pose[key]
       q.dir=pose.dir??(pose.speed<0?-1:1)
     }
     if(!hidden)hud(elapsed,time)
