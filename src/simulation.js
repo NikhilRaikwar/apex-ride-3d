@@ -1,6 +1,7 @@
 import { advance, pilot } from './road.js'
 import { followTraffic } from './driving.js'
 import { trafficAt } from './traffic-state.js'
+import {resolveFalls,kickNearby} from './crash.js'
 
 const HZ = 90
 const DT = 1 / HZ
@@ -50,18 +51,29 @@ export function stepRide(sim, elapsedMs, me, road, controls, others = [], cruise
       } else {
         const previousS = rival.s
         pilot(rival, i, road, DT)
-        if(liveTraffic)followTraffic(rival,trafficAt(road,rival.s,ms/1000,12),{},DT)
         if (rival.done) rival.time = crossingTime(sim.ticks, road.length - previousS, rival.v)
         else if (!cruise) onStep?.(previousS, rival, true)
       }
     }
 
     const previousS = me.s, speed = me.v
-    advance(me, road, controls, DT, bikes, cruise)
+    if(liveTraffic){
+      me.kickCooldown=Math.max(0,(me.kickCooldown||0)-DT)
+      if(controls.kick&&!me.kickCooldown&&!me.fall){
+        me.kickCooldown=1.2
+        if(!multiplayer)kickNearby(me,bikes)
+      }
+    }
+    advance(me, road, controls, DT, liveTraffic?[]:bikes, cruise)
     if (me.done) me.time = crossingTime(sim.ticks, road.length - previousS, speed)
     else if (!multiplayer && !cruise) onStep?.(previousS, me, false)
     if(liveTraffic){
-      followTraffic(me,trafficAt(road,me.s,ms/1000,12),controls,DT,cruise?assist:{})
+      const carsNow=trafficAt(road,me.s,ms/1000,12)
+      if(multiplayer){
+        const copies=bikes.map(b=>({...b}))
+        resolveFalls([me,...copies],carsNow)
+      }else resolveFalls([me,...bikes],carsNow)
+      if(cruise&&!me.fall&&(assist.steer||assist.brake))followTraffic(me,carsNow,controls,DT,assist)
     }else if (cruise) {
       // The scene supplies traffic sampled at the end of this render frame.
       for (let i = 0; i < cars.length; i++) {

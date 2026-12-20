@@ -6,6 +6,7 @@ import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocket, WebSocketServer } from 'ws';
 import { RaceSession } from './src/race-session.js';
+import {validWeather} from './src/weather-presets.js';
 import { withWebAnalytics } from './web-analytics.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
@@ -78,16 +79,16 @@ function checkSettings(settings) {
   if (route.source) safeRoute.source = label(route.source, 120);
   if(['plains','hills'].includes(route.terrain))safeRoute.terrain=route.terrain;
   if (Number.isFinite(route.distance)) safeRoute.distance = distance;
-  return { distance, settings: { mode, route: safeRoute } };
+  return { distance, settings: { mode, route: safeRoute, weather:validWeather(settings.weather) } };
 }
 
 function checkState(state, distance) {
   const { s, d, speed, lean } = state || {};
   if (!bounded(s, -100, distance * 1.2 + 100) || !bounded(d, -300, 300)
     || !bounded(speed, -100, 200) || !bounded(lean, -7, 7)) return null;
-  return state.dir === -1 || state.dir === 1
-    ? { s, d, speed, lean, dir: state.dir }
-    : { s, d, speed, lean };
+  return {s,d,speed,lean,
+    ...(state.dir===-1||state.dir===1?{dir:state.dir}:{}),
+    ...(bounded(state.fall,0,2.8)?{fall:state.fall,fallSide:state.fallSide===-1?-1:1}:{})};
 }
 
 function send(ws, data) {
@@ -140,6 +141,7 @@ function attachRooms(server, { countdownMs, graceMs }) {
     player.voice = false;
     if (permanent) {
       room.players.delete(player.id);
+      room.race?.players.delete(player.id);
       if (!room.players.size) return destroyRoom(room);
     } else {
       player.expiry = setTimeout(() => remove(room, player, true), graceMs);
@@ -156,8 +158,8 @@ function attachRooms(server, { countdownMs, graceMs }) {
     for (const p of room.players.values()) p.state = null;
     room.phase = start ? 'countdown' : 'lobby';
     room.startAt = start ? Date.now() + countdownMs : null;
-    room.race = start && room.settings.mode === 'race'
-      ? new RaceSession(room.settings.route,[...room.players.keys()],room.startAt) : null;
+    room.race = start
+      ? new RaceSession(room.settings.route,[...room.players.keys()],room.startAt,room.settings.mode,room.settings.weather) : null;
     room.lastFrame = 0;
     room.publishedResults=0;
     if (start) {
@@ -230,6 +232,7 @@ function attachRooms(server, { countdownMs, graceMs }) {
           player = { id: randomUUID(), token: randomBytes(24).toString('hex'), name, color,
             voice: false, state: null, lastSent: 0 };
           target.players.set(player.id, player);
+          if(target.phase!=='lobby'&&target.settings.mode==='ride')target.race?.join(player.id);
         }
         clearTimeout(timeout);
         room = target;
@@ -244,6 +247,9 @@ function attachRooms(server, { countdownMs, graceMs }) {
       switch (m.type) {
         case 'input':
           if(room.phase==='running')room.race?.input(player.id,m.controls);
+          break;
+        case 'reverse':
+          if(room.phase==='running')room.race?.reverse(player.id);
           break;
         case 'leave':
           remove(room, player, true);
@@ -308,7 +314,7 @@ function attachRooms(server, { countdownMs, graceMs }) {
         const state=room.race.state(p.id);
         if(!state)continue;
         p.state=state;
-        if(state.done&&!room.results.some(r=>r.id===p.id))
+        if(room.settings.mode==='race'&&state.done&&!room.results.some(r=>r.id===p.id))
           room.results.push({id:p.id,time:state.time});
       }
       checkFinished(room);

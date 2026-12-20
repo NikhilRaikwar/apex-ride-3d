@@ -16,11 +16,13 @@ export class Network {
   join(code, profile) { this._connect({ type: 'join', code: code.trim().toUpperCase(), profile }); }
   start() { this._send({ type: 'start' }); }
   lobby() { this._send({ type: 'lobby' }); }
+  reverse() { this._send({type:'reverse'}); }
   input(controls) {
     const now=performance.now();
-    if(now-this.lastSent<45)return;
+    if(now-this.lastSent<45)return false;
     this.lastSent=now;
     this._send({type:'input',controls});
+    return true;
   }
 
   leave() {
@@ -29,9 +31,9 @@ export class Network {
     if (joined) this.onEvent({ type: 'left', message: '' });
   }
 
-  sendState({ s, d, speed, lean, dir }) {
+  sendState({ s, d, speed, lean, dir, fall, fallSide }) {
     if (!this.room || this.room.phase !== 'running') return;
-    this.lastState = { s, d, speed, lean, dir };
+    this.lastState = { s, d, speed, lean, dir, fall:fall||0, fallSide:fallSide||1 };
     const now = performance.now();
     if (now - this.lastSent < 48 || this.socket?.bufferedAmount > 64 * 1024) return;
     this.lastSent = now;

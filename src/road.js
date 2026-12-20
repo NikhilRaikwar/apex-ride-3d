@@ -1,4 +1,5 @@
 import { Vector3, CatmullRomCurve3, MathUtils } from 'three'
+import {advanceFall} from './crash.js'
 const { clamp, lerp, damp } = MathUtils
 const up = new Vector3(0,1,0)
 export const LIMIT = 4.84
@@ -85,6 +86,7 @@ function separate(p,others,oldS,oldD,dt) {
 // drafting and a speed penalty on the gravel. Integrate at a fixed step.
 export function advance(p,road,controls,dt,others=[],cruise=false){
   if (p.done) return
+  if(advanceFall(p,dt))return
   p.hit=Math.max(0,p.hit-dt)
   p.bump=damp(p.bump,0,8,dt)
   const heading=p.dir
@@ -101,11 +103,11 @@ export function advance(p,road,controls,dt,others=[],cruise=false){
   const turnForce=clamp(corner*p.v*p.v,-95,95)
   const rough=clamp((Math.abs(p.d)-4.14)/.56,0,1)
   p.gravel=rough>.25
-  const grip=(cruise?38:21)*(1-.4*rough)*(controls.brake ? .85 : 1)
+  const grip=(cruise?38:21)*(1-.4*rough)*(controls.brake ? .85 : 1)*(controls.snow?.56:1)
   const slip=Math.max(0,Math.abs(turnForce)-grip)
   p.skidding=slip>3
   const drive=throttle?9.75:0
-  const drag=1.35+.0028*p.v*p.v*(drafting ? .81 : 1)
+  const drag=1.35+(controls.snow?1.1:0)+.0028*p.v*p.v*(drafting ? .81 : 1)
   const gravelDrag=rough*(1+.008*p.v*p.v)
   const grade=9.81*road.grade(p.s)*heading
   const accel=drive-drag-grade-gravelDrag-Math.min(14,slip*.51)-(controls.brake?13:0)
@@ -139,6 +141,7 @@ export function advance(p,road,controls,dt,others=[],cruise=false){
 
 export function pilot(bot,i,road,dt){
   if(bot.done) return
+  if(advanceFall(bot,dt))return
   bot.hit=Math.max(0,bot.hit-dt)
   bot.bump=damp(bot.bump,0,8,dt)
   const curve=Math.abs(road.bend(bot.s+24))

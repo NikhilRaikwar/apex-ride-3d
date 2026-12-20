@@ -378,6 +378,7 @@ function rider(w) {
   part('body')
   oval('satin', leather, [0, .901, .331], [.173, .115, .14], [.17, 0, 0], 16, 9)
   for (const s of sides) {
+      part(s<0?'legLeft':'legRight')
     const p = (x, y, z) => [x * s, y, z]
     const leg = (color, rows) => sweep('satin', color, rows.map(([x, ...r]) => [x * s, ...r]), 12)
     leg(leather, [[.069, .922, .404, .079, .071], [.112, .904, .318, .099, .114],
@@ -622,10 +623,12 @@ export function createBike(color = '#ff5533') {
   const steer = mount('steer', STEER)
   const front = mount('frontWheel', FRONT, steer, STEER)
   const body = mount('body', HIPS)
+  const leftLeg=mount('legLeft',[-.1,.91,.324],body,HIPS)
+  const rightLeg=mount('legRight',[.1,.91,.324],body,HIPS)
   const pilot = mount('rider', HIPS, body, HIPS)
   const head = mount('head', NECK, pilot, HIPS)
   let tuck = 0, turn = 0, dip = 0, dash
-  bike.userData.update = (speedMetresPerSecond = 0, leanRadians = 0, braking = false, dtSeconds = 1 / 60) => {
+  bike.userData.update = (speedMetresPerSecond = 0, leanRadians = 0, braking = false, dtSeconds = 1 / 60,kick=0,kickSide=1) => {
     if (!body.visible && !dash && typeof document !== 'undefined') dash = dashboard(steer)
     dash?.(abs(speedMetresPerSecond), braking, !body.visible)
     const distance = speedMetresPerSecond * dtSeconds
@@ -638,6 +641,8 @@ export function createBike(color = '#ff5533') {
     steer.rotation.y = turn * (.106 - .069 * tuck)
     body.position.y = HIPS[1] - .011 * dip
     body.rotation.x = -.02 * dip
+    leftLeg.rotation.z=kickSide<0?-kick*1.23:0
+    rightLeg.rotation.z=kickSide>0?kick*1.23:0
     pilot.rotation.set(-.052 * tuck + .021 * dip, .062 * turn, .077 * turn)
     head.rotation.set(.072 * tuck, .37 * turn, -.41 * turn)
     materials.stop.emissiveIntensity = braking ? 6 : 1.35

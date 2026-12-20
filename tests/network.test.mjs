@@ -96,10 +96,12 @@ test('solo starts, late join and automatic reconnect preserve progress and migra
   const { room, me } = await a.phase('lobby');
   a.client.start();
   await a.phase('running');
-  a.client.sendState(state);
+  a.client.input({gas:true,steer:0});
+  const frame=await a.next('raceFrame',m=>m.states.some(p=>p.id===me&&p.state?.s>12));
   b.client.join(room.code, { ...profile, name: 'Sam' });
   const joined = await b.phase('running');
-  assert.deepEqual(joined.room.players.find(p => p.id === me).state, state);
+  const progress=joined.room.players.find(p => p.id === me).state.s;
+  assert.ok(progress>=frame.states.find(p=>p.id===me).state.s);
   a.client.socket.close();
   const dropped = await b.next('room', m => m.room.host === joined.me);
   assert.equal(dropped.room.players.find(p => p.id === me).connected, false);
@@ -107,7 +109,7 @@ test('solo starts, late join and automatic reconnect preserve progress and migra
   assert.equal(restored.me, me);
   assert.equal(restored.room.host, joined.me);
   assert.equal(restored.room.players.length, 2);
-  assert.deepEqual(restored.room.players.find(p => p.id === me).state, state);
+  assert.ok(restored.room.players.find(p => p.id === me).state.s>=progress);
   assert.equal(await a.client.toggleVoice(), false);
   assert.match((await a.next('voice')).message, /HTTPS/);
 });
