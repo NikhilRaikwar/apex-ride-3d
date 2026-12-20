@@ -128,7 +128,7 @@ export function createTraffic(scene,road) {
   const root=new T.Group()
   root.name='Touring traffic'
   scene.add(root)
-  const metal=new T.MeshStandardMaterial({vertexColors:true,metalness:.25,roughness:.38})
+  const metal=new T.MeshStandardMaterial({vertexColors:true,metalness:.25,roughness:.38,dithering:true})
   const bodies=[coachwork(false,0x227c97),coachwork(true,0xece8d6),coachwork(false,0xad3e29)]
   const wheel=wheelGeometry()
   const shadowGeometry=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2)

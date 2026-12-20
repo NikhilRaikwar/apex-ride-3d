@@ -72,7 +72,7 @@
   <div id="tip"><kbd>W</kbd> Gas <kbd>S</kbd> Brake <kbd>A</kbd><kbd>D</kbd> Steer <kbd>C</kbd> Camera</div>
   <div id="touch">
     <div><button data-control="KeyA" aria-label="Left"><i data-icon="left"></i></button><button data-control="KeyD" aria-label="Right"><i data-icon="right"></i></button></div>
-      <div><button id="mobileKick" data-control="KeyK" hidden>Kick</button><button data-control="KeyS">Brake</button><button data-control="KeyW">Gas</button></div>
+      <div><button data-control="KeyS" aria-label="Brake">Brake</button><button data-control="KeyW" aria-label="Gas">Gas</button></div>
   </div>
   <div id="viewControls">
     <button id="record" title="Record up to 30 seconds (R)" aria-label="Record clip" aria-pressed="false"><span></span></button>
@@ -119,34 +119,40 @@
     <button class="exit text">Leave room</button>
   </section>
   <section id="settingsPage" hidden>
-    <div class="kicker">Apex Ride</div><h2 id="settingsTitle">Settings</h2>
-    <div class="keylist desktopKeys">
-      <div>Throttle / brake <span>W / S or ↑ / ↓</span></div>
-      <div>Steer <span>A / D or ← / →</span></div>
-      <div>Kick nearby rider <span>K</span></div>
-        <div>Look back <span>Space</span></div>
-      <div>Camera / hide HUD <span>C / H</span></div>
-      <div>Record / save clip <span>R · up to 30s</span></div>
-        <div>Save scenic photo <span>P</span></div>
-        <div>Turn around in free ride <span>U</span></div>
-      <div>Game sound <span>M</span></div>
-      <div>Menu <span>Esc</span></div>
+    <div class="kicker">Tune your ride</div><h2 id="settingsTitle">Settings</h2>
+    <div class="settingsGroup">
+      <h3>Controls</h3>
+      <div class="controlCards">
+        <div class="controlCard"><b>Throttle & brake</b><span>W / S or ↑ / ↓</span></div>
+        <div class="controlCard"><b>Steer</b><span>A / D or ← / →</span></div>
+        <div class="controlCard"><b>Camera & HUD</b><span>C to change · H to hide</span></div>
+        <div class="controlCard"><b>Look back</b><span>Hold Space</span></div>
+        <div class="controlCard"><b>Photo & replay</b><span>P photo · R record</span></div>
+        <div class="controlCard"><b>Turn around</b><span>U in free ride</span></div>
+      </div>
+      <p class="fine mobileHelp">Use the left buttons to steer and the right buttons to accelerate or brake. Drag the road to look around.</p>
+      <p class="fine desktopKeys">Move the mouse to show the ride controls. Drag the road to look around.</p>
     </div>
-      <p class="mobileHelp">Steer with your left thumb. Hold Gas or Brake with your right. Tap the road to show the toolbar. Drag to look around.</p>
-      <p class="desktopKeys">Move the mouse to show the toolbar. Drag to look around.</p>
-    <label class="setting" for="autoGas">Auto throttle <input id="autoGas" type="checkbox"></label>
-    <label class="setting" for="steerAssist">Traffic steering assist <input id="steerAssist" type="checkbox"></label>
-    <label class="setting" for="brakeAssist">Traffic braking assist <input id="brakeAssist" type="checkbox"></label>
-    <p class="fine">Traffic assists apply to free rides. Both start off.</p>
-    <label class="setting mobileHelp" for="tilt">Tilt steering <input id="tilt" type="checkbox"></label>
-    <button id="calibrate" class="secondary mobileHelp" hidden>Calibrate tilt</button>
-    <label class="setting">Graphics<select id="quality"><option value="high">High</option><option value="low">Performance</option></select></label>
-    <label class="setting">Weather<select id="weather"><option value="auto">Auto cycle</option><option value="morning">Golden morning</option><option value="night">Night</option><option value="storm">Heavy rain</option><option value="fog">Cloudy fog</option><option value="snow">Snow and snowy roads</option></select></label>
-    <button id="settingsVoice" class="secondary" aria-label="Experimental room voice"></button>
-    <button id="resume" class="primary">Back</button>
-    <button id="restart" class="secondary">Restart</button>
-    <button class="exit text">Leave ride</button>
-    <p class="fine"><a href="/credits.txt" target="_blank">Assets and credits</a></p>
+    <div class="settingsGroup">
+      <h3>Riding assists</h3>
+      <label class="setting"><span><b>Auto throttle</b><small>Keep moving while you steer.</small></span><input id="autoGas" type="checkbox"></label>
+      <label class="setting"><span><b>Traffic steering</b><small>Guide around oncoming cars in free ride.</small></span><input id="steerAssist" type="checkbox"></label>
+      <label class="setting"><span><b>Traffic braking</b><small>Slow down behind traffic in free ride.</small></span><input id="brakeAssist" type="checkbox"></label>
+      <label class="setting mobileSetting"><span><b>Tilt steering</b><small>Turn your phone to steer.</small></span><input id="tilt" type="checkbox"></label>
+      <button id="calibrate" class="secondary mobileHelp" hidden>Calibrate tilt</button>
+    </div>
+    <div class="settingsGroup">
+      <h3>World</h3>
+      <label class="setting selectSetting"><span><b>Graphics</b><small>Choose detail or smoother play.</small></span><select id="quality"><option value="high">High</option><option value="low">Performance</option></select></label>
+      <label class="setting selectSetting"><span><b>Weather</b><small>Set the road atmosphere.</small></span><select id="weather"><option value="auto">Auto cycle</option><option value="morning">Golden morning</option><option value="night">Night</option><option value="storm">Heavy rain</option><option value="fog">Cloudy fog</option><option value="snow">Snow and snowy roads</option></select></label>
+    </div>
+    <div class="settingsActions">
+      <button id="settingsVoice" class="secondary" aria-label="Experimental room voice"></button>
+      <button id="resume" class="primary">Back</button>
+      <button id="restart" class="secondary">Restart</button>
+      <button class="exit text">Leave ride</button>
+    </div>
+    <p class="fine settingsCredits"><a href="/credits.txt" target="_blank">Assets and credits</a></p>
   </section>
   <section id="resultPage" hidden>
     <div class="kicker" id="resultLabel">Finish line</div><h2 id="resultTitle"></h2><p id="resultTime"></p>

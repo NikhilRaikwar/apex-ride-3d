@@ -60,9 +60,6 @@ h1.long{font-size:clamp(62px,6vw,98px);white-space:normal;overflow-wrap:anywhere
 #cupInfo{padding:14px 0;text-align:center;font-size:13px;color:#e0e4e4}
 #round{color:var(--acid);font-size:12px}
 #personalBest,#results .mine{color:var(--acid)}
-#autoGas{width:22px;height:22px;accent-color:var(--acid)}
-#tilt{width:22px;height:22px;accent-color:var(--acid)}
-.setting{justify-content:space-between}
 .mobileHelp{display:none}
 #roadAlert{position:absolute;top:calc(var(--pad) + 31px);left:50%;transform:translateX(-50%);padding:6px 14px;background:#211808d9;color:#ffcc73;border-radius:5px;font-size:13px;font-weight:850;white-space:nowrap}
 #tools,#viewControls{transition:opacity .28s,transform .28s}
@@ -94,15 +91,34 @@ footer{bottom:var(--pad);color:#e8edeb;letter-spacing:.015em}
 #swatches button[aria-pressed=true]{outline:2px solid white;outline-offset:2px}
 kbd{display:inline-block;color:white;min-width:23px;text-align:center;padding:2px 5px;border:1px solid #ffffff47;border-bottom-width:2px;border-radius:4px;background:#1923269e;font:700 12px 'Manrope Variable',sans-serif}
 .turn kbd{margin-left:4px}
-dialog{background:#121a1ff7;color:white;border:1px solid #ffffff2a;max-width:min(474px,93vw);width:100%;padding:0;max-height:91dvh;border-radius:14px;box-shadow:0 20px 70px #1113;scrollbar-width:thin}
+dialog{background:#121a1ff7;color:white;border:1px solid #ffffff2a;max-width:min(500px,93vw);width:100%;padding:0;max-height:calc(100dvh - 32px);border-radius:14px;box-shadow:0 20px 70px #1113;scrollbar-width:thin;overflow:hidden}
 dialog::backdrop{background:#0008;backdrop-filter:blur(7px)}
-.dialogbody{padding:clamp(20px,3vw,32px)}
-.close{position:absolute;right:17px;top:16px;height:34px;width:34px}
+.dialogbody{position:relative;padding:clamp(20px,3vw,32px);max-height:calc(100dvh - 32px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#657780 transparent}
+.close{position:sticky;float:right;top:0;right:0;z-index:4;height:36px;width:36px;margin:-7px 0 -36px}
 h2{margin:8px 0 24px;font-size:42px}
 p{color:#c6cecf;font-size:14px;line-height:1.55}
 label{display:block}
 input,select{border:1px solid #ffffff38;background:#060c1199;padding:12px 14px;border-radius:5px;width:100%;margin:7px 0;user-select:text}
 #joinForm,.setting,#roomActions{display:flex;align-items:center;gap:10px}
+#panel[data-page="settingsPage"]{max-width:min(620px,94vw)}
+#settingsPage h2{margin-bottom:19px}
+.settingsGroup{padding:17px 0;border-top:1px solid #ffffff18}
+.settingsGroup h3{margin:0 0 11px;font-size:12px;letter-spacing:.14em;color:var(--acid);text-transform:uppercase}
+.controlCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.controlCard{min-width:0;display:grid;gap:3px;padding:11px 12px;border:1px solid #ffffff18;border-radius:8px;background:linear-gradient(140deg,#1c2930,#151d22)}
+.controlCard b,.setting b{font-size:13px;letter-spacing:0;text-transform:none}
+.controlCard span,.setting small{font-size:11px;font-weight:500;color:#aebcc1;letter-spacing:0;text-transform:none}
+.setting{justify-content:space-between;min-height:61px;padding:8px 12px;margin:5px 0;border:1px solid #ffffff18;border-radius:8px;background:#162127}
+.setting>span{display:grid;gap:2px;text-align:left}
+.setting input[type="checkbox"]{appearance:none;flex:none;width:42px;height:25px;margin:0;padding:0;border:1px solid #65747a;border-radius:20px;background:#29373d;cursor:pointer;transition:background .16s,border-color .16s}
+.setting input[type="checkbox"]::after{content:"";display:block;width:17px;height:17px;margin:3px;border-radius:50%;background:#d5dfe0;transition:transform .16s}
+.setting input[type="checkbox"]:checked{border-color:var(--acid);background:#829c1e}
+.setting input[type="checkbox"]:checked::after{transform:translateX(17px);background:#f5ffd3}
+.setting input[type="checkbox"]:focus-visible{outline:2px solid var(--acid);outline-offset:3px}
+.selectSetting select{min-width:145px;max-width:48%;padding:9px 11px;margin:0}
+.settingsActions{display:grid;grid-template-columns:1fr 1fr;gap:0 9px}
+.settingsActions .primary,.settingsActions .secondary{margin:6px 0;min-height:46px}
+.settingsCredits{margin-bottom:0}
 #code{flex:1;min-width:70px;letter-spacing:.1em;text-transform:uppercase}
 #joinForm button,select{width:auto}
 #roomID{letter-spacing:.04em;color:var(--acid);user-select:text}
@@ -148,7 +164,6 @@ summary{padding:18px 0 6px;color:var(--acid);font-weight:750}
 #progress>div{height:100%;background:var(--acid);box-shadow:0 1px 5px #23421a4a}
 #mapHud{bottom:var(--pad);text-align:center;font-size:13px}
 #riderProximity{font-size:11px;font-weight:800;color:#e6ff82;background:#102019bd;border-radius:12px;padding:3px 8px;margin-bottom:4px;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#mobileKick:disabled{opacity:.5}
 #map{width:166px;height:166px;display:block;margin:auto auto 4px}
 #tach{right:var(--gutter);bottom:calc(var(--pad) + 22px);display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;justify-content:flex-end;width:218px}
 #gear{border:2px solid var(--acid);border-radius:4px;color:var(--acid);font:italic 800 21px var(--head);padding:0 8px}
@@ -212,7 +227,7 @@ footer{bottom:14px;width:44%}#credit{font-size:9px}
   .desktopKeys,.turn{display:none}
   .mobileHelp{display:block}
   input,select{font-size:16px}
-  .dialogbody{padding:19px}
+  .dialogbody{padding:18px;max-height:calc(100dvh - var(--safe-top) - var(--safe-bottom))}
   dialog{max-height:calc(100dvh - var(--safe-top) - var(--safe-bottom));max-width:min(460px,95vw)}
   dialog h2{font-size:34px;padding-right:22px;margin-bottom:17px}
   #tracks button{padding:9px 8px;gap:9px}
@@ -247,6 +262,23 @@ footer{bottom:14px;width:44%}#credit{font-size:9px}
   #swatches button{width:28px;height:28px;border:3px solid #111a}
   #stats{top:var(--pad)}
   #game{cursor:default}
+  .settingsGroup{padding:13px 0}
+  .controlCards{gap:6px}
+  .controlCard{padding:10px;gap:2px}
+  .setting{min-height:57px;padding:7px 10px}
+  .setting small{max-width:230px}
+  .settingsActions{grid-template-columns:1fr 1fr;gap:0 7px}
+  .settingsActions .primary,.settingsActions .secondary{min-height:43px;padding:9px 10px}
+}
+@media(max-width:370px){
+  #settingsPage .controlCards{grid-template-columns:1fr}
+  #settingsPage .controlCard{grid-template-columns:1fr auto;align-items:center}
+  #settingsPage .controlCard span{text-align:right}
+  #settingsPage .selectSetting select{min-width:116px;padding:8px}
+}
+@media(max-height:620px){
+  #panel[data-page="settingsPage"]{max-height:calc(100dvh - 18px)}
+  #settingsPage .settingsGroup{padding:10px 0}
 }
 @media(max-width:760px) and (orientation:portrait){
   #menu{bottom:calc(var(--safe-bottom) + 34px)}

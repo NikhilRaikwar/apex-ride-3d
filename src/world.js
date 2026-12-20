@@ -9,26 +9,9 @@ import { createTraffic } from './traffic.js'
 import { Road } from './road.js'
 import { prepareManali,elevation,terrainQuality } from './real-terrain.js'
 import { createWeather } from './weather.js'
-import {crashPose} from './crash.js'
 const V=T.Vector3, yUp=new V(0,1,0)
 const {damp,clamp}=T.MathUtils
 const floor=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2)
-
-// Find ground clearance in the bike's road-aligned coordinate system.
-function lowestPoint(node,parent,skip){
-  if(node===skip||!node.visible)return Infinity
-  node.updateMatrix()
-  const matrix=new T.Matrix4().multiplyMatrices(parent,node.matrix)
-  let low=Infinity
-  if(node.isMesh){
-    const geometry=node.geometry
-    if(!geometry.boundingBox)geometry.computeBoundingBox()
-    const {min,max}=geometry.boundingBox,e=matrix.elements
-    low=e[13]+e[1]*(e[1]>=0?min.x:max.x)+e[5]*(e[5]>=0?min.y:max.y)+e[9]*(e[9]>=0?min.z:max.z)
-  }
-  for(const child of node.children)low=Math.min(low,lowestPoint(child,matrix,skip))
-  return low
-}
 
 function openSky(){
   const rng=random(721)
@@ -45,6 +28,15 @@ function openSky(){
         c.fillStyle=cloud;c.fillRect(-1,-1,2,2);c.restore()
       }
     }
+    // One level of deterministic pixel noise hides visible 8-bit sky bands.
+    const pixels=c.getImageData(0,0,w,h),data=pixels.data
+    for(let i=0;i<data.length;i+=4){
+      const d=rng()<.5?-1:1
+      data[i]=Math.max(0,Math.min(255,data[i]+d))
+      data[i+1]=Math.max(0,Math.min(255,data[i+1]-d))
+      data[i+2]=Math.max(0,Math.min(255,data[i+2]+d))
+    }
+    c.putImageData(pixels,0,0)
   })
   sky.mapping=T.EquirectangularReflectionMapping
   return sky
@@ -70,8 +62,10 @@ function actor(mat,color,name){
 export class World {
   constructor(canvas){
     const mobile=matchMedia('(pointer:coarse)').matches
+    this.mobile=mobile
     const r=this.renderer=new T.WebGLRenderer({canvas,antialias:!mobile,powerPreference:'high-performance'})
     r.toneMapping=T.ACESFilmicToneMapping
+    r.outputColorSpace=T.SRGBColorSpace
     r.toneMappingExposure=1.08
     r.shadowMap.enabled=true
     r.shadowMap.type=T.PCFShadowMap
@@ -99,8 +93,10 @@ export class World {
   }
   resize(){
     const w=innerWidth,h=innerHeight
-    const scale=this.quality==='high'?Math.min(window.devicePixelRatio,1.5,1824/Math.max(w,h)):Math.min(window.devicePixelRatio,1,1050/Math.max(w,h))
-    this.renderer.setPixelRatio(scale)
+    this.pixelRatioMax=this.quality==='high'?Math.min(window.devicePixelRatio,1.5,1824/Math.max(w,h)):Math.min(window.devicePixelRatio,1,1050/Math.max(w,h))
+    this.pixelRatioScale=this.pixelRatioMax
+    this.adaptiveAt=performance.now();this.adaptiveFrames=0
+    this.renderer.setPixelRatio(this.pixelRatioScale)
     this.renderer.setSize(w,h,false)
     this.cam.aspect=w/h
     this.cam.updateProjectionMatrix()
@@ -150,6 +146,10 @@ export class World {
     this.life=createLife(this.scene,road,this.land.point)
     this.peaks=route.id==='manali'?new T.Group():createPeaks(this.mat,road,this.sunDir)
     this.scene.add(this.peaks,this.signs)
+    this.scene.traverse(node=>{
+      const materials=Array.isArray(node.material)?node.material:node.material?[node.material]:[]
+      for(const material of materials)material.dithering=true
+    })
     this.lastCamera=null
   }
   roadTraffic(s,seconds){
@@ -161,6 +161,21 @@ export class World {
     return this.traffic.update(s,seconds)
   }
   draw(bikes,menu,dt,brake,lookBack,hide){
+    this.adaptiveFrames++
+    const adaptiveNow=performance.now(),adaptiveElapsed=adaptiveNow-this.adaptiveAt
+    if(adaptiveElapsed>=1200){
+      const fps=this.adaptiveFrames*1000/adaptiveElapsed
+      const minimum=Math.min(this.pixelRatioMax,this.mobile?0.78:0.9)
+      let next=this.pixelRatioScale
+      if(fps<34)next=Math.max(minimum,next-.12)
+      else if(fps>51)next=Math.min(this.pixelRatioMax,next+.06)
+      if(Math.abs(next-this.pixelRatioScale)>.01){
+        this.pixelRatioScale=next
+        this.renderer.setPixelRatio(next)
+        this.renderer.setSize(innerWidth,innerHeight,false)
+      }
+      this.adaptiveAt=adaptiveNow;this.adaptiveFrames=0
+    }
     this.time+=dt
     const p=bikes[0],road=this.road,cam=this.cam
     const s=p.s,dir=p.dir||1
@@ -173,7 +188,7 @@ export class World {
     this.sun.target.position.copy(origin).addScaledVector(f,10*dir)
     this.sun.position.copy(this.sun.target.position).addScaledVector(this.sunDir,80)
     const speed=Math.abs(p.speed)
-    const mode=menu?-1:p.fall>0?5:lookBack?3:this.cameraId
+    const mode=menu?-1:lookBack?3:this.cameraId
     const vertical=cam.aspect<.95
     const focus=origin.clone()
     let fov=55
@@ -198,12 +213,6 @@ export class World {
         focus.copy(road.at(s+dir*18));focus.y+=2
       }
       fov=58
-    }else if(mode===5){
-      const side=p.fallSide||1
-      pos.addScaledVector(f,-dir*5.5).addScaledVector(r,side*2.6)
-      pos.y+=2.55
-      focus.addScaledVector(f,-dir*.45);focus.y+=.68
-      fov=60
     }else if(mode===1){
       pos.addScaledVector(f,.045*dir).addScaledVector(up,1.348).addScaledVector(r,dir*Math.sin(p.lean)*1.1)
       focus.copy(road.at(s+dir*13,p.d))
@@ -266,25 +275,8 @@ export class World {
       a.root.position.copy(loc).addScaledVector(right,q.d)
       a.root.up.copy(right.cross(fw).normalize())
       a.root.lookAt(a.root.position.clone().addScaledVector(fw,-face))
-      const pose=q.fall>0?crashPose(q.fall,q.crashSpeed||12,(q.fallSide||1)*face):null
-      a.bike.position.set(0,0,0)
-      a.bike.rotation.set(pose?.bikePitch||0,-clamp((q.side||0)*face*.023,-.17,.17),
-        pose?pose.bikeRoll:-q.lean,'YXZ')
-      const kick=q.kickCooldown>.85?Math.sin((1.2-q.kickCooldown)/.35*Math.PI):0
-      const body=a.bike.getObjectByName('body')
-      body.position.set(0,.91,.324);body.rotation.set(0,0,0)
-      a.bike.userData.update(Math.abs(q.speed),-q.lean,local&&brake,dt,kick,q.kickSide||1)
-      if(pose){
-        const ground=lowestPoint(a.bike,new T.Matrix4(),body)
-        if(ground<.015)a.bike.position.y+=.015-ground
-        const inverse=a.bike.quaternion.clone().invert()
-        body.position.set(pose.riderX,pose.riderY,pose.riderZ).sub(a.bike.position).applyQuaternion(inverse)
-        const orientation=new T.Quaternion().setFromEuler(new T.Euler(pose.riderPitch,0,pose.riderRoll,'YXZ'))
-        body.quaternion.copy(inverse).multiply(orientation)
-        a.bike.updateMatrix()
-        const riderGround=lowestPoint(body,a.bike.matrix)
-        if(riderGround<.015)body.position.add(new T.Vector3(0,.015-riderGround,0).applyQuaternion(inverse))
-      }else if(q.kickCooldown>.85)body.rotation.z=-.16
+      a.bike.rotation.set(0,-clamp((q.side||0)*face*.023,-.17,.17),-q.lean,'YXZ')
+      a.bike.userData.update(Math.abs(q.speed),-q.lean,local&&brake,dt)
       if(!local&&!hide){
         const marker=a.root.position.clone()
         marker.y+=2.09
