@@ -3,6 +3,8 @@ import { SimplexNoise } from 'three/addons/math/SimplexNoise.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import {random,paint} from './materials.js'
 import {createRealTerrain} from './real-terrain.js'
+import {createFir,windMaterial,needleTexture} from './forest.js'
+import {waterfallSpray} from './spray.js'
 const {sin,max,min,abs,pow,floor} = Math
 const {clamp,lerp,smoothstep} = T.MathUtils
 const V=T.Vector3
@@ -38,8 +40,12 @@ function conifer(){
   g.setIndex(idx);g.computeVertexNormals()
   return g
 }
-const pineSolid=conifer()
+const pineCore=conifer().scale(.52,1,.52)
+const pineSolid=mergeGeometries([createFir(),pineCore])
+pineCore.dispose()
 const pineSolidMat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
+export const forestClock={value:0}
+let needles
 const boulder=new T.DodecahedronGeometry(1,0)
 const leafParts=[]
 for(let i=0;i<9;i++){
@@ -353,10 +359,14 @@ function makeLandBlock(road,mat,geo,k){
     if(site>a&&site<=a+BLOCK&&!near(road.at(site,18),2))waterfall(g,road,site,mat,rocks,rnd)
   }
   batch(g,boulder,mat.rock,rocks,true)
-  if(real){
-    for(const [p,w,h,d,a,c] of solidPines){
-      pines.push([p,w,h,1,a,c],[p,w,h,1,a+1.57,c])
-    }
+  if(mat.fir?.every(Boolean)){
+    const trees=[[],[]]
+    solidPines.forEach(([p,w,h,d,a],i)=>{
+      trees[i%5===0?1:0].push([p,w,h,d,a,0xf0f2e7])
+    })
+    mat.fir.forEach((parts,i)=>{
+      for(const part of parts)batch(g,part.geometry,part.material,trees[i],true)
+    })
   }else batch(g,pineSolid,pineSolidMat,solidPines,true)
   batch(g,pineGeo,mat.pine,pines,true)
   batch(g,broadleaf,leafMat,leaves,true)
@@ -456,9 +466,19 @@ function waterfall(g,road,s,mat,rocks,rnd){
     mist.push([pos(7.1+rnd()*1.2,rnd()*8-4,rnd()*1.68),m*1.7,m,1,rnd()*3])
   }
   batch(g,plane,mat.mist,mist)
+  const base=pos(8,0,.4)
+  g.userData.spray=waterfallSpray(g,base,Math.round(s)+500)
 }
 
 export function createLand(scene,road,mat){
+  needles??=needleTexture()
+  windMaterial(pineSolidMat,forestClock,needles)
+  windMaterial(mat.pine,forestClock)
+  mat.mist??=new T.MeshBasicMaterial({transparent:true,opacity:.29,side:T.DoubleSide,depthWrite:false,map:paint(64,64,c=>{
+    const gradient=c.createRadialGradient(32,32,0,32,32,32)
+    gradient.addColorStop(0,'#e8ffff');gradient.addColorStop(1,'#e8ffff00')
+    c.fillStyle=gradient;c.fillRect(0,0,64,64)
+  })})
   const real=road.route.id==='manali'?createRealTerrain(scene,road,mat):null
   const terrain=setupTerrain(road,real)
   if(terrain.plains&&!leafMat.map){
@@ -476,18 +496,16 @@ export function createLand(scene,road,mat){
   }
   const plains=real?null:createPlains(scene,road,mat,!terrain.plains)
   mat.water.uniforms.sea.value=terrain.coast?1:0
-  mat.mist??=new T.MeshBasicMaterial({transparent:true,opacity:.29,side:T.DoubleSide,depthWrite:false,map:paint(64,64,c=>{
-    const gradient=c.createRadialGradient(32,32,0,32,32,32)
-    gradient.addColorStop(0,'#e8ffff');gradient.addColorStop(1,'#e8ffff00')
-    c.fillStyle=gradient;c.fillRect(0,0,64,64)
-  })})
   const blocks=new Map()
   function drop(k){
     const obj=blocks.get(k);scene.remove(obj)
+    obj.userData.spray?.dispose()
     obj.traverse(o=>{if(o.userData.local)o.geometry.dispose();if(o.isInstancedMesh)o.dispose()})
     blocks.delete(k)
   }
   function update(s,time,performanceMode){
+    forestClock.value=time
+    real?.update(time)
     plains?.update(s)
     mat.water.uniforms.t.value=mat.falls.uniforms.t.value=time
     const middle=floor(s/BLOCK)
@@ -500,6 +518,7 @@ export function createLand(scene,road,mat){
         blocks.set(k,group);scene.add(group)
       }
       const obj=blocks.get(k)
+      obj.userData.spray?.update(time)
       obj.visible=abs(i)<range
       for(const child of obj.children) {
         if(child.material===mat.grass)child.visible=abs(i)<2

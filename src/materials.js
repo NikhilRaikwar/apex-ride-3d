@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {loadFir} from './forest-model.js'
 
 export function random(seed) {
   return () => {
@@ -52,7 +53,7 @@ function crown(seed){
   })
 }
 
-export async function makeMaterials(){
+export async function makeMaterials(renderer,forestClock){
   const loader=new T.TextureLoader()
   const maps={}
   await Promise.all(['alps','asphalt_01_diff_1k','asphalt_01_nor_gl_1k','rock_face_03_diff_1k','rock_face_03_nor_gl_1k','rocky_terrain_02_diff_1k','rocky_terrain_02_nor_gl_1k','aerial_grass_rock_diff_1k','aerial_grass_rock_nor_gl_1k'].map(async key=>{
@@ -62,6 +63,7 @@ export async function makeMaterials(){
     t.anisotropy=4
     maps[key]=t
   }))
+  const fir=await loadFir(renderer,forestClock)
   const sky=maps.alps
   sky.mapping=T.EquirectangularReflectionMapping
   function surface(key,color,norm,roughness=1){
@@ -91,7 +93,7 @@ export async function makeMaterials(){
   const metal=new T.MeshStandardMaterial({color:0x98a1a4,metalness:.47,roughness:.51,side:T.DoubleSide})
   const rock=surface('rock_face_03',0xded5c6,1.2)
   rock.vertexColors=false
-  return {sky, maps, shadow, pine, grass, white, dashes, metal, rock,
+  return {sky, maps, fir, shadow, pine, grass, white, dashes, metal, rock,
     asphalt:surface('asphalt_01',0x9598a1,.42,.84),
     gravel:surface('rocky_terrain_02',0xdfd5b3,.81),
     field:surface('aerial_grass_rock',0xc4d6a2,.83),
@@ -113,21 +115,28 @@ void main(){
   gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
 }`
 function makeWater(tex){
-  return new T.ShaderMaterial({side:T.DoubleSide,uniforms:{t:{value:0},tex:{value:tex},sea:{value:0}},vertexShader:vert,fragmentShader:`
+  return new T.ShaderMaterial({side:T.DoubleSide,uniforms:{t:{value:0},tex:{value:tex},sea:{value:0},riverUV:{value:0}},vertexShader:vert,fragmentShader:`
     varying vec3 wp;varying vec2 st;
-    uniform sampler2D tex;uniform float t;uniform float sea;
+    uniform sampler2D tex;uniform float t;uniform float sea;uniform float riverUV;
     void main(){
       vec2 uv=wp.xz;
-      vec2 n=texture2D(tex,uv*.041+vec2(t*.014,t*.052)).rg+texture2D(tex,uv*.151-vec2(.025*t,.037*t)).gr-1.;
-      vec3 normal=normalize(vec3(n.x*.41,1.,n.y*.45));
+      vec2 broad=texture2D(tex,uv*.041+vec2(t*.014,t*.052)).rg;
+      vec2 fine=texture2D(tex,uv*.151-vec2(.025*t,.037*t)).gr;
+      vec2 ripple=texture2D(tex,uv*.47+vec2(-t*.047,t*.086)).rg;
+      vec2 n=broad+fine-1.+(ripple-.5)*.38;
+      vec3 normal=normalize(vec3(n.x*.64,1.,n.y*.64));
       vec3 v=normalize(cameraPosition-wp);
       vec3 r=reflect(-v,normal);
-      float f=pow(1.-max(0.,dot(normal,v)),3.);
-        vec3 base=mix(vec3(.022,.153,.137),vec3(.009,.126,.21),sea);
-      vec3 col=mix(base,mix(vec3(.046,.123,.116),vec3(.42,.68,.84),smoothstep(.015,.28,r.y)),.17+.75*f);
+      float f=pow(1.-max(0.,dot(normal,v)),4.);
+      vec3 base=mix(vec3(.012,.185,.135),vec3(.008,.115,.24),sea);
+      base*=.77+.48*broad.x;
+      vec3 col=mix(base,mix(vec3(.035,.105,.077),vec3(.39,.64,.83),smoothstep(.015,.32,r.y)),.12+.84*f);
       float glint=pow(max(0.,dot(r,normalize(vec3(-.42,.28,-.85)))),120.);
       col+=vec3(2.5,2.2,1.9)*glint;
-        col+=smoothstep(.44,.7,n.x+n.y)*.17;
+      float bank=mix(0.,1.-smoothstep(.015,.12,min(st.y,1.-st.y)),riverUV);
+      float streak=texture2D(tex,vec2(uv.x*.085,uv.y*.32+t*.14)).r;
+      float foam=smoothstep(.62,.79,streak+(fine.x-.5)*.28);
+      col=mix(col,vec3(.72,.88,.83),foam*(.12+bank*.55));
       col=mix(col,vec3(.60,.75,.85),smoothstep(70.,560.,length(cameraPosition-wp))*.68);
       gl_FragColor=vec4(col,1.);
       #include <tonemapping_fragment>
@@ -138,11 +147,13 @@ function makeFalls(tex){
   return new T.ShaderMaterial({side:T.DoubleSide,transparent:true,depthWrite:false,uniforms:{t:{value:0},tex:{value:tex}},vertexShader:vert,fragmentShader:`
     varying vec2 st;uniform sampler2D tex;uniform float t;
     void main(){
-      float a=texture2D(tex,vec2(st.x*.52,st.y*.14+t*.16)).g;
-      float b=texture2D(tex,vec2(st.x*.98,st.y*.21+t*.24)).r;
-      float m=smoothstep(.02,.29,min(st.x,1.-st.x)+a*.16-.06);
-        float p=(.38+.62*smoothstep(.35,.94,a+b*.68))*m;
-        gl_FragColor=vec4(mix(vec3(.4,.73,.78),vec3(1.8),a*.72+pow(1.-st.y,4.)),p*.95);
+      float warp=texture2D(tex,vec2(st.x*.21,st.y*.13+t*.09)).r-.5;
+      float a=texture2D(tex,vec2(st.x*.74+warp*.12,st.y*.18+t*.24)).g;
+      float b=texture2D(tex,vec2(st.x*1.8+warp*.13,st.y*.32+t*.39)).r;
+      float m=smoothstep(.015,.25,min(st.x,1.-st.x)+a*.16-.06);
+      float foam=smoothstep(.54,.83,a*.61+b*.39+pow(1.-st.y,5.)*.2);
+      vec3 water=mix(vec3(.16,.39,.41),vec3(1.25,1.43,1.42),.18+foam*.78);
+      gl_FragColor=vec4(water,(.48+.47*foam)*m);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`})

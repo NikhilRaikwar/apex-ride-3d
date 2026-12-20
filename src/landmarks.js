@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { random } from './materials.js'
+import { waterfallSpray } from './spray.js'
 const V=T.Vector3
 export function createLandmarks(scene,road,mat,ground,river){
   const root=new T.Group(),owned=[]
@@ -21,7 +22,8 @@ export function createLandmarks(scene,road,mat,ground,river){
   }
   const line=new T.CatmullRomCurve3(river.map(p=>new V(p.x,p.y,p.z)))
   const water=mat.water.clone()
-  water.uniforms=mat.water.uniforms
+  water.uniforms.t=mat.water.uniforms.t
+  water.uniforms.riverUV.value=1
   grid(Math.max(32,river.length*2),4,(u,v)=>{
     const p=line.getPoint(u),f=line.getTangent(u),r=new V(-f.z,0,f.x).normalize()
     p.addScaledVector(r,(v-.5)*(27+3*Math.sin(u*39)))
@@ -29,24 +31,42 @@ export function createLandmarks(scene,road,mat,ground,river){
   },water)
 
   const falls=[105,1150,2200].filter(s=>s<road.length-100)
-  const fall=falls[0]
+  const sprays=[]
+  const smooth=T.MathUtils.smoothstep
   for(const site of falls){
-    grid(64,16,(u,v)=>{
-      const s=site+(v-.5)*(14-5*u)+Math.sin(u*8)*1.5
-      const p=road.at(s,19+u*112)
-      p.y=ground(p.x,p.z)+2.25+Math.sin(v*Math.PI)*.28
-      return [p,v,u]
-    },mat.falls)
+    // Build a rock escarpment underneath the water, rising steeply at its foot.
+    function cliff(u,v){
+      const d=19+u*37,s=site+(v-.5)*32+Math.sin(u*7)*1.1
+      const p=road.at(s,d)
+      const edge=Math.pow(Math.max(0,Math.sin(v*Math.PI)),.55)
+      const rise=18*smooth(u,0,.23)*(1-smooth(u,.61,1))*edge
+      const crag=(Math.sin(v*37+u*11)+Math.sin(v*71-u*15))*.48*edge
+      p.y=ground(p.x,p.z)+rise+crag+.08
+      return p
+    }
+    grid(44,32,(u,v)=>[cliff(u,v),v*4,u*5,.86+.08*Math.sin(v*31+u*12)],mat.cliffs)
+    for(let ribbon=0;ribbon<3;ribbon++){
+      grid(56,8,(u,v)=>{
+        const across=.5+(ribbon-1)*.087+(v-.5)*(.083+.025*(1-u))
+        const p=cliff(u*.78,across)
+        p.y+=.24
+        return [p,v,u]
+      },mat.falls)
+    }
     grid(12,16,(u,v)=>{
       const s=site+(u-.5)*13,d=19+(v-.5)*9,p=road.at(s,d)
       p.y=ground(p.x,p.z)+.35
       return [p,u,v]
     },water)
+    const base=road.at(site,19)
+    base.y=ground(base.x,base.z)+.65
+    sprays.push(waterfallSpray(root,base,site))
   }
   const mistMat=mat.mist||new T.MeshBasicMaterial({color:0xe4faff,transparent:true,opacity:.12,depthWrite:false,side:T.DoubleSide})
   const mistGeo=new T.PlaneGeometry(1,1),rnd=random(452)
   for(let i=0;i<65;i++){
-    const p=road.at(fall+(rnd()-.5)*13,19+rnd()*5)
+    if(!falls.length)break
+    const p=road.at(falls[i%falls.length]+(rnd()-.5)*13,19+rnd()*5)
     p.y=ground(p.x,p.z)+.7+rnd()*1.8
     const o=mesh(mistGeo.clone(),mistMat)
     o.position.copy(p);o.scale.set(1+rnd()*2,1+rnd()*1.5,1);o.rotation.y=rnd()*Math.PI
@@ -121,7 +141,8 @@ export function createLandmarks(scene,road,mat,ground,river){
     if(i%4===0)for(const side of [-.85,.85])beam(bridge(t,side),bridge(t,side,1.1),.035,cable)
     if(i<32)for(const side of [-.85,.85])beam(bridge(t,side,1.1),bridge((i+1)/32,side,1.1),.028,cable)
   }
-  return {falls,dispose(){
+  return {falls,update(t){sprays.forEach(s=>s.update(t))},dispose(){
+    sprays.forEach(s=>s.dispose())
     root.removeFromParent()
     owned.forEach(g=>g.dispose());water.dispose();lamp.dispose();wood.dispose();cable.dispose();dark.dispose()
   }}

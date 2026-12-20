@@ -4,6 +4,7 @@ import wide from './manali-wide-dem.json' with { type:'json' }
 import { createLandmarks } from './landmarks.js'
 const raw=atob(dem.data),data=new DataView(Uint8Array.from(raw,c=>c.charCodeAt(0)).buffer)
 const {clamp,smoothstep}=T.MathUtils
+export const terrainQuality={value:1}
 export function elevation(x,z){
   const u=clamp((x-dem.x0)/dem.step,0,dem.width-1.001)
   const v=clamp((z-dem.z0)/dem.step,0,dem.height-1.001)
@@ -103,19 +104,62 @@ export function createRealTerrain(scene,road,mat){
   group.name='Manali elevation terrain'
   scene.add(group)
   const surface=mat.field.clone()
+  surface.normalMap=null
   surface.onBeforeCompile=shader=>{
     shader.uniforms.rockTex={value:mat.maps.rock_face_03_diff_1k}
+    shader.uniforms.grassTex={value:mat.maps.aerial_grass_rock_diff_1k}
+    shader.uniforms.terrainQuality=terrainQuality
     shader.vertexShader='varying vec3 terrainPos; varying vec3 terrainN;\n'+shader.vertexShader
     shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nterrainPos=position; terrainN=normal;')
-    shader.fragmentShader='uniform sampler2D rockTex; varying vec3 terrainPos; varying vec3 terrainN;\n'+shader.fragmentShader
+    shader.fragmentShader=`
+      uniform sampler2D rockTex;
+      uniform sampler2D grassTex;
+      uniform float terrainQuality;
+      varying vec3 terrainPos;
+      varying vec3 terrainN;
+      float terrainHash(vec2 p){
+        return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);
+      }
+      float terrainNoise(vec2 p){
+        vec2 i=floor(p),f=fract(p);
+        f=f*f*(3.-2.*f);
+        return mix(mix(terrainHash(i),terrainHash(i+vec2(1.,0.)),f.x),
+          mix(terrainHash(i+vec2(0.,1.)),terrainHash(i+1.),f.x),f.y);
+      }
+      vec3 terrainTri(sampler2D tex,vec3 p,vec3 n){
+        vec3 w=pow(abs(n),vec3(4.));
+        w/=max(.001,w.x+w.y+w.z);
+        return texture2D(tex,p.zy).rgb*w.x+texture2D(tex,p.xz).rgb*w.y+
+          texture2D(tex,p.xy).rgb*w.z;
+      }
+    `+shader.fragmentShader
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
       #include <map_fragment>
-      float steep=1.-abs(normalize(terrainN).y);
-      vec3 rock=texture2D(rockTex,terrainPos.xz*.055).rgb;
-      diffuseColor.rgb=mix(diffuseColor.rgb,rock*.78,smoothstep(.19,.57,steep));
-      float snow=smoothstep(780.,930.,terrainPos.y+rock.r*95.-steep*290.);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.82,.88,.93),snow);
+      vec3 tn=normalize(terrainN);
+      float steep=1.-abs(tn.y);
+      float patches=terrainNoise(terrainPos.xz*.008);
+      float detail=terrainNoise(terrainPos.xz*.029+vec2(19.,7.));
+      vec3 grass,rock;
+      if(terrainQuality>.5){
+        grass=terrainTri(grassTex,terrainPos*.067,tn);
+        rock=terrainTri(rockTex,terrainPos*.047,tn);
+      }else{
+        grass=texture2D(grassTex,terrainPos.xz*.067).rgb;
+        rock=texture2D(rockTex,vec2(terrainPos.x+terrainPos.z,terrainPos.y)*.047).rgb;
+      }
+      float exposed=smoothstep(.13,.53,steep+(patches-.5)*.21);
+      float distanceFade=smoothstep(65.,310.,length(cameraPosition-terrainPos));
+      float canopy=terrainNoise(terrainPos.xz*.095)+.45*terrainNoise(terrainPos.xz*.21);
+      vec3 distantGrass=mix(vec3(.045,.105,.034),vec3(.145,.205,.066),
+        clamp(patches*.67+detail*.23+canopy*.14,0.,1.));
+      distantGrass*=.70+canopy*.38;
+      vec3 meadow=mix(grass*mix(vec3(.76,1.13,.74),vec3(1.05,1.19,.79),patches),
+        distantGrass,distanceFade*.94);
+      vec3 stone=rock*mix(vec3(.76,.79,.76),vec3(1.17,1.08,.95),detail);
+      diffuseColor.rgb=mix(meadow,stone,exposed)*(.84+.22*detail);
+      float snow=smoothstep(760.,940.,terrainPos.y+patches*130.-steep*230.);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78,.86,.91),snow);
     `)
   }
   for(let j=0;j<dem.height-1;j+=32)for(let i=0;i<dem.width-1;i+=32){
@@ -165,7 +209,7 @@ export function createRealTerrain(scene,road,mat){
     group.add(new T.Mesh(g,surface))
   }
   const landmarks=createLandmarks(scene,road,mat,ground,smooth)
-  return {ground,river:smooth,falls:landmarks.falls,dispose(){
+  return {ground,river:smooth,falls:landmarks.falls,update:landmarks.update,dispose(){
     landmarks.dispose();surface.dispose()
     group.removeFromParent()
     group.traverse(o=>o.geometry?.dispose())

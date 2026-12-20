@@ -1,13 +1,13 @@
 import * as T from 'three'
 import { createBike } from './bike.js'
-import { createLand } from './land.js'
+import { createLand,forestClock } from './land.js'
 import { makeMaterials,paint,random } from './materials.js'
 import { createPeaks } from './peaks.js'
 import { createSigns } from './signs.js'
 import { createLife } from './life.js'
 import { createTraffic } from './traffic.js'
 import { Road } from './road.js'
-import { prepareManali,elevation } from './real-terrain.js'
+import { prepareManali,elevation,terrainQuality } from './real-terrain.js'
 import { createWeather } from './weather.js'
 const V=T.Vector3, yUp=new V(0,1,0)
 const {damp,clamp}=T.MathUtils
@@ -75,6 +75,7 @@ export class World {
     this.time=0
     this.viewIsMenu=null
     this.quality=mobile?'low':'high'
+    terrainQuality.value=mobile?0:1
     this.renderer.shadowMap.enabled=this.quality==='high'
     this.resize()
     window.addEventListener('resize',()=>this.resize())
@@ -90,11 +91,12 @@ export class World {
   }
   setQuality(level){
     this.quality=level
+    terrainQuality.value=level==='high'?1:0
     this.renderer.shadowMap.enabled=level==='high'
     this.resize()
   }
   async init(route){
-    const mat=this.mat=await makeMaterials()
+    const mat=this.mat=await makeMaterials(this.renderer,forestClock)
     this.weather=createWeather(this.scene,this.sun,mat)
     this.scene.background=mat.sky
     // Lighting is prefiltered at a lower resolution than the visible sky.
@@ -186,7 +188,10 @@ export class World {
       fov=77+speed*.13
     }else{
       const back=mode===3?-1:1
-      const dist=mode===2?8.8:vertical?6.25:4.84
+      const nearby=bikes.slice(1).some(q=>Math.abs(q.s-s)<10&&Math.abs(q.d-p.d)>1.2)
+      const baseDist=mode===2?8.8:vertical?6.25:4.84
+      this.extraDistance=damp(this.extraDistance||0,nearby&&mode!==3?(vertical?4.6:2.8):0,4,dt)
+      const dist=baseDist+this.extraDistance
       const theta=this.yaw
       pos.addScaledVector(f,-back*dist*dir*Math.cos(theta)).addScaledVector(r,dist*Math.sin(theta))
       pos.y+=mode===2?3.66:2.0+.18*(speed/50)
@@ -194,7 +199,7 @@ export class World {
       const ahead=road.at(s+dir*back*(mode===2?9:5.4),p.d)
       focus.lerp(ahead,Math.max(0,Math.cos(theta)))
       focus.y+=mode===2?.6:1.01
-      fov=(vertical?67:56)+speed*.145
+      fov=(vertical?(nearby?75:67):56)+speed*.145
     }
     if(!menu){
       if(p.bump)pos.y+=.065*Math.sin(this.time*64)*p.bump
@@ -245,10 +250,15 @@ export class World {
         const marker=a.root.position.clone()
         marker.y+=2.09
         const distance=marker.distanceTo(cam.position)
+        const cameraPoint=marker.clone().applyMatrix4(cam.matrixWorldInverse)
         marker.project(cam)
-        if(distance<85&&marker.z<1&&marker.z>0&&Math.abs(marker.x)<1.1&&Math.abs(marker.y)<1.1){
-          const x=(marker.x*.5+.5)*innerWidth
-          let y=(.5-marker.y*.5)*innerHeight
+        const onScreen=cameraPoint.z<0&&marker.z<1&&marker.z>0&&Math.abs(marker.x)<.94&&Math.abs(marker.y)<.93
+        if(distance<85&&(onScreen||distance<35)){
+          const side=cameraPoint.x<0?-1:1
+          const x=onScreen?(marker.x*.5+.5)*innerWidth:side<0?48:innerWidth-48
+          let y=onScreen?(.5-marker.y*.5)*innerHeight:innerHeight*.46
+          a.tag.textContent=onScreen?q.name:(side<0?'‹ ':'')+q.name+(side>0?' ›':'')
+          a.tag.classList.toggle('offscreen',!onScreen)
           const width=21+q.name.length*7
           for(const other of tags.slice().sort((a,b)=>b.y-a.y)){
             if(Math.abs(other.x-x)<(width+other.width)*.5 && Math.abs(other.y-y)<25)y=other.y-25
