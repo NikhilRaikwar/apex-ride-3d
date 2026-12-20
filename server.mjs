@@ -86,9 +86,7 @@ function checkState(state, distance) {
   const { s, d, speed, lean } = state || {};
   if (!bounded(s, -100, distance * 1.2 + 100) || !bounded(d, -300, 300)
     || !bounded(speed, -100, 200) || !bounded(lean, -7, 7)) return null;
-  return {s,d,speed,lean,
-    ...(state.dir===-1||state.dir===1?{dir:state.dir}:{}),
-    ...(bounded(state.fall,0,2.8)?{fall:state.fall,fallSide:state.fallSide===-1?-1:1}:{})};
+  return {s,d,speed,lean,...(state.dir===-1||state.dir===1?{dir:state.dir}:{})};
 }
 
 function send(ws, data) {

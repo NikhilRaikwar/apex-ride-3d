@@ -1,8 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {riderPositions,nearbyKickTarget,proximityLabel} from '../src/proximity.js'
-import {resolveFalls,resolveBikeContacts,kickNearby} from '../src/crash.js'
-import {newRider} from '../src/road.js'
+import {riderPositions,proximityLabel} from '../src/proximity.js'
 import {RaceSession} from '../src/race-session.js'
 
 test('map order follows the rider heading along the road, including distant riders',()=>{
@@ -12,21 +10,6 @@ test('map order follows the rider heading along the road, including distant ride
   assert.deepEqual(positions.map(p=>p.gap),[-10,250])
   assert.match(proximityLabel(positions),/Ahead.*A.*250 m/)
   assert.equal(riderPositions({...me,dir:-1},[ahead])[0].gap,-250)
-})
-
-test('kick reach matches the mobile prompt and a parked rider can fall',()=>{
-  const a={...newRider(),s:20,d:0,v:12,speed:12,kickCooldown:1}
-  const b={...newRider(),s:22,d:1.6,name:'Parked'}
-  assert.equal(nearbyKickTarget(a,[b]),b)
-  assert.equal(nearbyKickTarget({...a,v:0},[b]),null)
-  kickNearby(a,[b]);assert.ok(b.fall>0)
-  assert.equal(nearbyKickTarget(a,[b]),null)
-})
-
-test('a moving rider touching a stationary rider does not cause a fall',()=>{
-  const a={...newRider(),s:20,d:0,v:12,speed:12}
-  const b={...newRider(),s:21,d:0,v:0,speed:0}
-  resolveFalls([a,b]);resolveBikeContacts([a,b]);assert.ok(!a.fall&&!b.fall)
 })
 
 test('each multiplayer rider accelerates independently from their own controls',()=>{

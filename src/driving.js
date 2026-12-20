@@ -10,7 +10,7 @@ export function followTraffic(rider, cars, controls, dt, assist={}) {
     const lateral=Math.abs(car.d-rider.d)
     const lane=car.width*.5+.57
     const ahead=car.speed*rider.dir
-    // Impact is resolved by the shared crash simulation.
+    // Impact is resolved by the fixed-step contact simulation.
     if(Math.abs(car.s-rider.s)<clearance&&lateral<lane)continue
     if (ahead>0) {
       if(!assist.brake)continue

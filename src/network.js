@@ -31,9 +31,9 @@ export class Network {
     if (joined) this.onEvent({ type: 'left', message: '' });
   }
 
-  sendState({ s, d, speed, lean, dir, fall, fallSide }) {
+  sendState({ s, d, speed, lean, dir }) {
     if (!this.room || this.room.phase !== 'running') return;
-    this.lastState = { s, d, speed, lean, dir, fall:fall||0, fallSide:fallSide||1 };
+    this.lastState = { s, d, speed, lean, dir };
     const now = performance.now();
     if (now - this.lastSent < 48 || this.socket?.bufferedAmount > 64 * 1024) return;
     this.lastSent = now;

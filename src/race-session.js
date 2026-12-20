@@ -2,7 +2,7 @@ import { Road,newRider,advance,turnAround } from './road.js'
 import { prepareManali } from './real-terrain.js'
 import { followTraffic } from './driving.js'
 import { trafficAt } from './traffic-state.js'
-import {resolveFalls,resolveBikeContacts,kickNearby} from './crash.js'
+import {resolveCarContacts,resolveBikeContacts} from './collision.js'
 
 // The room clock advances every rider on the same 90 Hz simulation.
 export class RaceSession {
@@ -25,12 +25,12 @@ export class RaceSession {
   }
   reverse(id){
     const r=this.players.get(id)?.rider
-    if(this.mode==='ride'&&r&&!r.fall)turnAround(r)
+    if(this.mode==='ride'&&r)turnAround(r)
   }
   input(id,value) {
     const p=this.players.get(id)
     if(!p||!value)return
-    p.controls={gas:value.gas===true,brake:value.brake===true,kick:value.kick===true,
+    p.controls={gas:value.gas===true,brake:value.brake===true,
       steerAssist:value.steerAssist===true,brakeAssist:value.brakeAssist===true,
       steer:Math.max(-1,Math.min(1,Number(value.steer)||0))}
   }
@@ -43,21 +43,19 @@ export class RaceSession {
       for(const p of this.players.values()){
         const r=p.rider
         if(r.done)continue
-        r.kickCooldown=Math.max(0,(r.kickCooldown||0)-1/90)
-        if(p.controls.kick&&r.kickCooldown===0&&!r.fall){r.kickCooldown=1.2;kickNearby(r,all.filter(x=>x!==r))}
         advance(r,this.road,{...p.controls,snow:this.weather==='snow'},1/90,[],this.mode==='ride')
-        if(this.mode==='ride'&&!r.fall)followTraffic(r,trafficAt(this.road,r.s,tick/90,12),p.controls,1/90,
+        if(this.mode==='ride')followTraffic(r,trafficAt(this.road,r.s,tick/90,12),p.controls,1/90,
           {steer:p.controls.steerAssist,brake:p.controls.brakeAssist})
         if(r.done)r.time=tick*1000/90
       }
-      resolveFalls(all,all.flatMap(r=>trafficAt(this.road,r.s,tick/90,12)))
+      resolveCarContacts(all,all.flatMap(r=>trafficAt(this.road,r.s,tick/90,12)))
       resolveBikeContacts(all,this.road.length)
     }
   }
   state(id) {
     const r=this.players.get(id)?.rider
     if(!r)return null
-    const {s,d,speed,lean,dir,v,skidding,gravel,done,time,bump,fall,fallSide,crashSpeed,kickCooldown,kickSide}=r
-    return {s,d,speed,lean,dir,v,skidding,gravel,done,time,bump,fall:fall||0,fallSide:fallSide||1,crashSpeed:crashSpeed||0,kickCooldown:kickCooldown||0,kickSide:kickSide||1}
+    const {s,d,speed,lean,dir,v,skidding,gravel,done,time,bump}=r
+    return {s,d,speed,lean,dir,v,skidding,gravel,done,time,bump}
   }
 }

@@ -238,7 +238,7 @@ function chassis(w) {
   rod('alloy', silver, can(.509, .74), can(.526, .766), .074, .056, 14)
   rod('satin', 0x08090b, can(.526, .766), can(.528, .769), .047, .047, 14)
 
-  part('tank')
+  part('body')
   // A rounded tank pinches in for the rider's knees.
   fairing('paint', accent, [[-.511, .806, .025, .018], [-.46, .83, .117, .09], [-.343, .858, .197, .137],
     [-.223, .86, .219, .156], [-.118, .849, .202, .145], [.016, .827, .172, .103],
@@ -443,8 +443,8 @@ function rider(w) {
     sleeve(ivory, [[.266, 1.157, .007, .085, .091], [.278, 1.131, .009, .082, .085]])
     oval('satin', armor, p(.322, 1.024, -.024), [.069, .07, .076])
     oval('satin', ink, p(.355, 1.026, -.012), [.045, .063, .053], null, 10, 6)
-    // Hands and sleeves stay with the rider when they leave the seat.
-    part('rider')
+    // Grip and lower sleeve follow the bars, including in helmet camera mode.
+    part('steer')
     sleeve(leather, [[.326, 1.008, -.017, .043], [.332, .997, -.074, .063, .065],
       [.337, .999, -.132, .07, .073], [.335, 1.009, -.195, .064],
       [.331, 1.025, -.31, .046], [.325, 1.035, -.399, .043]])
@@ -589,7 +589,7 @@ export function createBike(color = '#ff5533') {
   const materials = {}
   for (const [name, [roughness, metalness, emissive = 0, emissiveIntensity = 1]] of Object.entries(finishes)) {
     materials[name] = new THREE.MeshStandardMaterial({
-      name, vertexColors: true, roughness, metalness, emissive, emissiveIntensity, side: THREE.DoubleSide,
+      name, vertexColors: true, roughness, metalness, emissive, emissiveIntensity, side: THREE.DoubleSide,dithering:true,
     })
   }
   function mount(name, pivot, parent = bike, origin = [0, 0, 0]) {
@@ -619,17 +619,16 @@ export function createBike(color = '#ff5533') {
     return node
   }
   mount('chassis', [0, 0, 0])
-  mount('tank', [0, 0, 0])
   const rear = mount('rearWheel', REAR)
   const steer = mount('steer', STEER)
   const front = mount('frontWheel', FRONT, steer, STEER)
   const body = mount('body', HIPS)
-  const leftLeg=mount('legLeft',[-.1,.91,.324],body,HIPS)
-  const rightLeg=mount('legRight',[.1,.91,.324],body,HIPS)
+  mount('legLeft',[-.1,.91,.324],body,HIPS)
+  mount('legRight',[.1,.91,.324],body,HIPS)
   const pilot = mount('rider', HIPS, body, HIPS)
   const head = mount('head', NECK, pilot, HIPS)
   let tuck = 0, turn = 0, dip = 0, dash
-  bike.userData.update = (speedMetresPerSecond = 0, leanRadians = 0, braking = false, dtSeconds = 1 / 60,kick=0,kickSide=1) => {
+  bike.userData.update = (speedMetresPerSecond = 0, leanRadians = 0, braking = false, dtSeconds = 1 / 60) => {
     if (!body.visible && !dash && typeof document !== 'undefined') dash = dashboard(steer)
     dash?.(abs(speedMetresPerSecond), braking, !body.visible)
     const distance = speedMetresPerSecond * dtSeconds
@@ -642,8 +641,6 @@ export function createBike(color = '#ff5533') {
     steer.rotation.y = turn * (.106 - .069 * tuck)
     body.position.y = HIPS[1] - .011 * dip
     body.rotation.x = -.02 * dip
-    leftLeg.rotation.z=kickSide<0?-kick*1.23:0
-    rightLeg.rotation.z=kickSide>0?kick*1.23:0
     pilot.rotation.set(-.052 * tuck + .021 * dip, .062 * turn, .077 * turn)
     head.rotation.set(.072 * tuck, .37 * turn, -.41 * turn)
     materials.stop.emissiveIntensity = braking ? 6 : 1.35

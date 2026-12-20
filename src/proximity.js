@@ -6,13 +6,7 @@ export function riderPositions(me, others) {
     .sort((a, b) => Math.abs(a.gap) - Math.abs(b.gap))
 }
 
-// The same reach is used by the room simulation and the touch HUD.
-export function nearbyKickTarget(me, others) {
-  if (me.fall > 0 || me.done || (me.v ?? Math.abs(me.speed || 0)) <= 3) return null
-  return riderPositions(me, others).find(({ rider, gap, offset }) =>
-    !(rider.fall > 0) && Math.abs(gap) < 3.2 && Math.abs(offset) < 1.8)?.rider ?? null
-}
-
+// Label the nearest other rider with a clear relative direction.
 export function proximityLabel(positions) {
   if (!positions.length) return ''
   const first = positions.find(p => p.gap > 1) ?? positions[0]
