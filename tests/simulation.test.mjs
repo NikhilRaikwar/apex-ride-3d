@@ -71,7 +71,7 @@ test('multiplayer physics uses the received state without moving a remote rider 
   const cars = [Object.freeze({ s: 25, d: me.d, width: 1.92, length: 4.1, speed: 13 })]
   stepRide(sim, 100, me, straight, gas, [other], true, true, cars)
   assert.ok(me.draft)
-  assert.equal(me.trafficHint, 'Steer to pass')
+  assert.equal(me.trafficHint, '')
 })
 
 test('solo obstacle checks run at physics frequency for each bike', () => {

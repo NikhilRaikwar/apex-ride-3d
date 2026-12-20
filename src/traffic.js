@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { paint } from './materials.js'
+import { trafficAt } from './traffic-state.js'
 
 const trim = 0x181e23, chrome = 0xb9c3c8, glass = 0x243b4c
 
@@ -127,7 +128,6 @@ export function createTraffic(scene,road) {
   const root=new T.Group()
   root.name='Touring traffic'
   scene.add(root)
-  const lane=road.route.id==='big-sur'?1:-1
   const metal=new T.MeshStandardMaterial({vertexColors:true,metalness:.25,roughness:.38})
   const bodies=[coachwork(false,0x227c97),coachwork(true,0xece8d6),coachwork(false,0xad3e29)]
   const wheel=wheelGeometry()
@@ -153,25 +153,17 @@ export function createTraffic(scene,road) {
     return entry
   }
   const m=new T.Matrix4()
-  const run=road.length+114, count=Math.max(1,Math.round(run/430))
-  const step=run/count
-  const wrap=n=>((n%run)+run)%run
   function update(s,seconds) {
     let visible=0
     const active=[]
     // Same speed within each lane prevents overtaking. Wrap beyond both
     // ends of the playable road. The shared room clock drives all motion.
-    for(const dir of [-1,1]){
-      const speed=dir>0?13.15:-15.6
-      const shift=(dir>0 ? .42 : .68)*step+speed*seconds
-      for(let i=0;i<count;i++){
-        const along=wrap(shift+i*step)-56
-        if(Math.abs(along-s)>390)continue
+    for(const car of trafficAt(road,s,seconds)){
+        const {dir,shift,kind,s:along,d}=car
         const obj=pool[visible++]||vehicle()
-        const kind=(i+(dir>0?0:1))%3, van=kind===1
+        const van=kind===1
         const {p,f,r}=road.frame(along)
-        const d=dir*lane*2.47
-        active.push({s:along,d,speed,length:van?4.75:4.1,width:1.92})
+        active.push(car)
         obj.node.visible=true
         obj.car.geometry=bodies[kind]
         obj.node.position.copy(p).addScaledVector(r,d)
@@ -184,7 +176,6 @@ export function createTraffic(scene,road) {
           obj.wheels.setMatrixAt(j,m)
         }
         obj.wheels.instanceMatrix.needsUpdate=true
-      }
     }
     for(let i=visible;i<pool.length;i++)pool[i].node.visible=false
     return active

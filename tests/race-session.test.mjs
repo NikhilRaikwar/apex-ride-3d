@@ -19,12 +19,13 @@ test('shared race clock yields identical states regardless of update frequency',
 })
 
 test('extra boost input does not change race physics',()=>{
-  const race=new RaceSession(routes[0],['a','b'],1000)
+  const a=new RaceSession(routes[0],['a'],1000)
+  const b=new RaceSession(routes[0],['a'],1000)
   for(let t=1000;t<=8000;t+=20){
-    race.input('a',{gas:true,steer:0})
-    race.input('b',{gas:true,steer:0,boost:true})
-    race.step(t)
+    a.input('a',{gas:true,steer:0})
+    b.input('a',{gas:true,steer:0,boost:true})
+    a.step(t);b.step(t)
   }
-  assert.deepEqual({...race.state('a'),d:0},{...race.state('b'),d:0})
-  assert.ok(!('boost' in race.state('a')))
+  assert.deepEqual(a.state('a'),b.state('a'))
+  assert.ok(!('boost' in a.state('a')))
 })

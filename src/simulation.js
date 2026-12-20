@@ -1,5 +1,6 @@
 import { advance, pilot } from './road.js'
 import { followTraffic } from './driving.js'
+import { trafficAt } from './traffic-state.js'
 
 const HZ = 90
 const DT = 1 / HZ
@@ -29,7 +30,7 @@ function crossingTime(tick, remaining, speed) {
 
 // elapsedMs comes from the race epoch, with solo pauses already subtracted.
 // One sim per start. All physics uses identical steps, even after a slow frame.
-export function stepRide(sim, elapsedMs, me, road, controls, others = [], cruise = false, multiplayer = false, cars = [], onStep) {
+export function stepRide(sim, elapsedMs, me, road, controls, others = [], cruise = false, multiplayer = false, cars = [], onStep, assist={}, liveTraffic=false) {
   const target = Math.floor(elapsedMs * HZ / 1000 + 1e-9)
   if (me.done || !Number.isSafeInteger(target) || target <= sim.ticks) return
 
@@ -49,6 +50,7 @@ export function stepRide(sim, elapsedMs, me, road, controls, others = [], cruise
       } else {
         const previousS = rival.s
         pilot(rival, i, road, DT)
+        if(liveTraffic)followTraffic(rival,trafficAt(road,rival.s,ms/1000,12),{},DT)
         if (rival.done) rival.time = crossingTime(sim.ticks, road.length - previousS, rival.v)
         else if (!cruise) onStep?.(previousS, rival, true)
       }
@@ -58,12 +60,14 @@ export function stepRide(sim, elapsedMs, me, road, controls, others = [], cruise
     advance(me, road, controls, DT, bikes, cruise)
     if (me.done) me.time = crossingTime(sim.ticks, road.length - previousS, speed)
     else if (!multiplayer && !cruise) onStep?.(previousS, me, false)
-    if (cruise) {
+    if(liveTraffic){
+      followTraffic(me,trafficAt(road,me.s,ms/1000,12),controls,DT,cruise?assist:{})
+    }else if (cruise) {
       // The scene supplies traffic sampled at the end of this render frame.
       for (let i = 0; i < cars.length; i++) {
         traffic[i].s = cars[i].s + cars[i].speed * (ms - elapsedMs) / 1000
       }
-      followTraffic(me, traffic, controls, DT)
+      followTraffic(me, traffic, controls, DT, assist)
     }
   }
 }

@@ -11,6 +11,7 @@ import { withWebAnalytics } from './web-analytics.mjs';
 const root = fileURLToPath(new URL('.', import.meta.url));
 const dist = resolve(root, 'dist');
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const riderColors = ['#ff4827','#d6ff39','#36bafc','#f1f2ec','#b093ff','#ffae13'];
 const mime = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -220,10 +221,12 @@ function attachRooms(server, { countdownMs, graceMs }) {
         } else {
           if (target.players.size >= 6) return error('That room is full (6 riders).');
           const name = label(m.profile?.name, 24);
-          const color = m.profile?.color;
+          let color = m.profile?.color;
           if (!name || typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color)) {
             return error('Choose a rider name and bike color.');
           }
+          const used=new Set([...target.players.values()].map(p=>p.color.toLowerCase()));
+          if(used.has(color.toLowerCase()))color=riderColors.find(c=>!used.has(c))||color;
           player = { id: randomUUID(), token: randomBytes(24).toString('hex'), name, color,
             voice: false, state: null, lastSent: 0 };
           target.players.set(player.id, player);

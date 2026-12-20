@@ -139,6 +139,8 @@ export function advance(p,road,controls,dt,others=[],cruise=false){
 
 export function pilot(bot,i,road,dt){
   if(bot.done) return
+  bot.hit=Math.max(0,bot.hit-dt)
+  bot.bump=damp(bot.bump,0,8,dt)
   const curve=Math.abs(road.bend(bot.s+24))
   const speed=(43.5+i*1.05+Math.sin(bot.s*.013+i*3)*2.4)/(1+Math.min(.58,curve*10))
   bot.v=damp(bot.v,speed,.215+i*.013,dt)
