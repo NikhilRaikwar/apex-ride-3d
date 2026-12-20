@@ -109,13 +109,13 @@
     <button class="primary" id="host">Create room</button>
     <div class="separator">or join a room</div>
     <form id="joinForm"><input id="code" maxlength="5" required placeholder="Room code" aria-label="Room code" autocomplete="off"><button class="secondary">Join</button></form>
-    <p class="fine">Your mic starts off. Everyone who turns voice on can talk together. Voice uses direct WebRTC connections and needs HTTPS or localhost.</p>
+    <p class="fine">Voice is experimental and stays off by default. Find it in ride settings.</p>
   </section>
   <section id="lobbyPage" hidden>
     <div class="kicker" id="lobbyTitle"></div><h2>Room <span id="roomID"></span></h2>
     <button id="share" class="secondary"><i data-icon="link"></i>Copy invite</button>
     <div id="roster"></div><p id="roomHint"></p>
-    <div id="roomActions"><button id="lobbyVoice" class="secondary"></button><button id="start" class="primary">Start</button></div>
+    <div id="roomActions"><button id="lobbyVoice" class="secondary" hidden></button><button id="start" class="primary">Start</button></div>
     <button class="exit text">Leave room</button>
   </section>
   <section id="settingsPage" hidden>
@@ -128,16 +128,19 @@
       <div>Record / save clip <span>R · up to 30s</span></div>
         <div>Save scenic photo <span>P</span></div>
         <div>Turn around in free ride <span>U</span></div>
-      <div>Game sound / room voice <span>M / V</span></div>
+      <div>Game sound <span>M</span></div>
       <div>Menu <span>Esc</span></div>
     </div>
       <p class="mobileHelp">Steer with your left thumb. Hold Gas or Brake with your right. Tap the road to show the toolbar. Drag to look around.</p>
       <p class="desktopKeys">Move the mouse to show the toolbar. Drag to look around.</p>
     <label class="setting" for="autoGas">Auto throttle <input id="autoGas" type="checkbox"></label>
+    <label class="setting" for="steerAssist">Traffic steering assist <input id="steerAssist" type="checkbox"></label>
+    <label class="setting" for="brakeAssist">Traffic braking assist <input id="brakeAssist" type="checkbox"></label>
+    <p class="fine">Traffic assists apply to free rides. Both start off.</p>
     <label class="setting mobileHelp" for="tilt">Tilt steering <input id="tilt" type="checkbox"></label>
     <button id="calibrate" class="secondary mobileHelp" hidden>Calibrate tilt</button>
     <label class="setting">Graphics<select id="quality"><option value="high">High</option><option value="low">Performance</option></select></label>
-    <button id="settingsVoice" class="secondary"></button>
+    <button id="settingsVoice" class="secondary" aria-label="Experimental room voice"></button>
     <button id="resume" class="primary">Back</button>
     <button id="restart" class="secondary">Restart</button>
     <button class="exit text">Leave ride</button>

@@ -6,6 +6,7 @@ import { stepRide } from './simulation.js'
 import { TiltSteering } from './tilt.js'
 import { routes,findRoute,findDestination,importGPX } from './routes.js'
 import { Network } from './network.js'
+import { RiderSnapshots } from './snapshots.js'
 import { ClipRecorder } from './recorder.js'
 import { installToolbar,bindTouch } from './controls.js'
 import { Cup } from './cup.js'
@@ -157,7 +158,7 @@ function gameUI(){
   show('top',!hidden)
   document.querySelector('#top .brand').hidden=playing
   show('help',!playing);show('pause',playing)
-  show('voice',!!net.me&&playing)
+  show('voice',false)
   show('hud',playing&&!hidden)
   show('progress',mode==='race')
   show('reverse',mode==='ride')
@@ -308,7 +309,7 @@ function voiceUI(){
   const enabled=net.voiceEnabled
   for(const id of ['voice','lobbyVoice','settingsVoice']){
     $(id).classList.toggle('live',enabled)
-    $(id).innerHTML=icon(enabled?'mic':'muted')+(id==='voice'?'':enabled?'Voice on':'Voice off')
+    $(id).innerHTML=icon(enabled?'mic':'muted')+(id==='voice'?'':enabled?'Experimental voice on':'Experimental voice off')
     $(id).setAttribute('aria-pressed',String(enabled))
   }
 }
@@ -332,7 +333,7 @@ function lobby(){
     $('roster').append(row)
   }
   show('start',host)
-  text('roomHint',host?'Share the room code. Voice is optional.':'Waiting for the host to start…')
+  text('roomHint',host?'Share the room code.':'Waiting for the host to start…')
   voiceUI()
   if(activeSheet!=='lobbyPage')openPage('lobbyPage',true)
 }
@@ -344,11 +345,18 @@ function syncOthers(){
     if(p.id===net.me||!p.connected)return
     let old=riders.find(r=>r.id===p.id)
     const q=old||{...newRider(i),...p,...p.state}
-    if(p.state)q.target=p.state
+    Object.assign(q,{id:p.id,name:p.name,color:p.color})
+    if(p.state)receiveRider(q,p.state)
     q.done=room.results.some(r=>r.id===q.id)
     others.push(q)
   })
   riders=[me,...others]
+}
+function receiveRider(q,state){
+  q.target=state
+  if(q===me)return
+  q.snapshots??=new RiderSnapshots()
+  q.snapshots.push(state,performance.now())
 }
 function onEvent(e){
   if(e.type==='voice'){voiceUI();if(e.message)toast(e.message);return}
@@ -357,13 +365,13 @@ function onEvent(e){
   if(e.type==='raceFrame'){
     for(const {id,state} of e.states){
       const q=riders.find(r=>r.id===id)
-      if(q&&state)q.target=state
+      if(q&&state)receiveRider(q,state)
     }
     return
   }
   if(e.type==='state'){
     const q=riders.find(r=>r.id===e.id)
-    if(q)q.target=e.state
+    if(q)receiveRider(q,e.state)
     return
   }
   if(e.type!=='room')return
@@ -410,7 +418,6 @@ window.addEventListener('keydown',e=>{
   if(e.code==='KeyC')$('camera').click()
   if(e.code==='KeyP')$('photo').click()
   if(e.code==='KeyR')clip.toggle()
-  if(e.code==='KeyV'&&net.me)net.toggleVoice()
   if(e.code==='KeyU'&&mode==='ride')$('reverse').click()
   if(e.code==='KeyH'){hidden=!hidden;gameUI()}
   if(e.code==='Escape'){e.preventDefault();settings()}
@@ -460,7 +467,7 @@ function tick(time){
   const c=controls()
   const elapsed=(soloPause||Date.now())-epoch
   const rolling=playing&&!soloPause&&elapsed>=0&&!me.done
-  const cars=world.roadTraffic(me.s,playing&&mode==='ride'?Math.max(0,elapsed/1000):null)
+  const cars=world.roadTraffic(me.s,playing?Math.max(0,elapsed/1000):null)
   if(playing){
     const count=Math.max(0,Math.ceil(-elapsed/1000))
     const announce=mode==='race'||!!net.me
@@ -477,13 +484,14 @@ function tick(time){
         const target=me.target
         const blend=1-Math.exp(-dt*22)
         for(const key of ['s','d','speed','lean'])me[key]+=(target[key]-me[key])*blend
-        for(const key of ['v','dir','skidding','gravel','time'])
+        for(const key of ['v','dir','skidding','gravel','time','bump'])
           me[key]=target[key]
         if(target.done&&!me.done){me.done=true;audio.finish()}
       }
     }else if(rolling){
       const others=riders.slice(1)
-      stepRide(sim,elapsed,me,world.road,c,others,mode==='ride',!!net.me,cars)
+      stepRide(sim,elapsed,me,world.road,c,others,mode==='ride',!!net.me,cars,undefined,
+        {steer:$('steerAssist').checked,brake:$('brakeAssist').checked},true)
       if(net.me)net.sendState(me)
       if(me.done){
         audio.finish()
@@ -492,10 +500,10 @@ function tick(time){
       }
     }
     if(net.me)for(const q of riders.slice(1)){
-      if(!q.target)continue
-      const blend=1-Math.exp(-dt*18)
-      for(const key of ['s','d','speed','lean'])q[key]+=(q.target[key]-q[key])*blend
-      q.dir=q.target.dir??(q.target.speed<0?-1:1)
+      const pose=q.snapshots?.sample(performance.now())
+      if(!pose)continue
+      for(const key of ['s','d','speed','lean'])q[key]=pose[key]
+      q.dir=pose.dir??(pose.speed<0?-1:1)
     }
     if(!hidden)hud(elapsed,time)
   }

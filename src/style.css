@@ -158,6 +158,7 @@ summary{padding:18px 0 6px;color:var(--acid);font-weight:750}
 #viewControls{top:calc(var(--pad) + 54px);right:var(--gutter)}
 #countdown{inset:30% 0 auto;text-align:center;font:italic 900 clamp(88px,11vw,174px)/1 var(--head);color:var(--acid);text-shadow:0 3px 18px #06060787;pointer-events:none}
 .tag{position:absolute;top:0;left:0;text-align:center;background:#0b161ddd;padding:3px 8px;font-size:11px;border-left:3px solid var(--paint);border-radius:2px}
+.tag.offscreen{opacity:.85;border-radius:12px}
 #touch{display:none}
 @media (max-height:740px) and (min-width:761px){
 :root{--pad:18px}#menu{top:52%}#choose{margin:10px 0 20px}#modeInfo{margin:10px 0 16px}h1{font-size:80px}#play,.secondary{min-height:46px;padding:9px 18px}#map{width:136px;height:136px}
