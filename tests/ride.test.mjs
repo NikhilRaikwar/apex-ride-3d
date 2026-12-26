@@ -25,11 +25,14 @@ test('every built-in course can be finished by a human-controlled bike and a riv
   }
 })
 
-test('road rides turn around at the ends and can turn manually', () => {
+test('road rides stop at the ends and turn only when requested', () => {
   const rider={...newRider(),s:straight.length-.01,v:20}
   advance(rider,straight,gas,dt,[],true)
-  assert.equal(rider.dir,-1)
+  assert.equal(rider.dir,1)
   assert.equal(rider.v,0)
+  advance(rider,straight,gas,dt,[],true)
+  assert.equal(rider.speed,0)
+  turnAround(rider)
   advance(rider,straight,gas,dt,[],true)
   assert.ok(rider.speed<0)
   turnAround(rider)
@@ -44,6 +47,8 @@ test('races stay finished at the route end instead of turning back into another 
   assert.equal(rider.dir,1)
   assert.equal(rider.s,straight.length)
   assert.equal(rider.speed,0)
+  turnAround(rider)
+  assert.equal(rider.dir,1)
   for(let i=0;i<90;i++)advance(rider,straight,gas,dt)
   assert.equal(rider.done,true)
   assert.equal(rider.dir,1)

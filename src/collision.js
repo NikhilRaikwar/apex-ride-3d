@@ -43,9 +43,11 @@ export function resolveBikeContacts(riders,roadLength=Infinity){
     if(Math.abs(a.d-b.d)<required-.015){
       const longitudinal=Math.sign(ds)||(i%2?1:-1)
       const needed=length*Math.sqrt(Math.max(0,1-((a.d-b.d)/width)**2))
-      const shift=(needed-Math.abs(ds))*.5+.002
-      a.s=Math.max(0,Math.min(roadLength,a.s+longitudinal*shift))
-      b.s=Math.max(0,Math.min(roadLength,b.s-longitudinal*shift))
+      // At the edge there may be no room sideways. Ease the trailing bike
+      // back without pushing the leading bike through the finish gate.
+      const shift=Math.min(.18,Math.max(0,needed-Math.abs(ds))+.002)
+      const trailing=longitudinal>0?b:a
+      trailing.s=Math.max(0,Math.min(roadLength,trailing.s-shift))
     }
     a.bump=Math.max(a.bump||0,.3);b.bump=Math.max(b.bump||0,.3)
   }

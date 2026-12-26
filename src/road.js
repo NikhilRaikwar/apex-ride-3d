@@ -48,6 +48,7 @@ export function newRider(index=0){
     yaw:0, bump:0, hit:0, draft:false, done:false, gravel:false, skidding:false}
 }
 export function turnAround(state) {
+  if(state.done)return
   state.dir=-state.dir; state.v=state.speed=state.side=state.lean=state.yaw=0
   state.draft=state.skidding=false
 }
@@ -121,8 +122,12 @@ export function advance(p,road,controls,dt,others=[],cruise=false){
     const sign=Math.sign(p.d)
     p.d=sign*LIMIT
     if(p.hit<=0 && p.v>7){p.v*=.76;p.bump=1;p.hit=.68}
-    p.side=-sign*3
-    p.yaw=clamp(p.yaw-sign*.35,-1.25,1.25)
+    // Slide along the edge while the outward heading settles. Do not bounce
+    // across the road or flip the bike's heading on contact.
+    if(p.side*sign>0){
+      p.side=0
+      p.yaw=damp(p.yaw,0,9,dt)
+    }
   }
   if(!cruise && others.length)separate(p,others,oldS,oldD,dt)
   p.lean=damp(p.lean,clamp(Math.atan(turnForce*.043),-.93,.93),7,dt)
@@ -130,8 +135,10 @@ export function advance(p,road,controls,dt,others=[],cruise=false){
   if(p.s>=road.length || p.s<=0) {
     p.s=clamp(p.s,0,road.length)
     if(cruise){
-      if((p.s===0 && heading<0)||(p.s===road.length && heading>0))turnAround(p)
-    } else if(p.s>=road.length){
+      if((p.s===0 && heading<0)||(p.s===road.length && heading>0)){
+        p.v=p.speed=p.side=0
+      }
+    } else if(p.s>=road.length && heading>0){
       p.done=true; p.v=p.speed=0
       p.draft=p.skidding=false
     }
